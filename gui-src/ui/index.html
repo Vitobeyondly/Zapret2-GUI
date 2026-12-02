@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Zapret</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#262c3a;--panel:#262c3a;--card:#2d3446;--in:#1f2431;--line:#3d4660;--btn:#3a4258;--btn2:#48526f;--seg:#434d6b;--tx:#e8ebf5;--mut:#9aa3bd;--acc:#8b5cf6;--acc2:#c4b5fd;--acc3:#6d4aff;--glow:#8b5cf644;--ok:#2ee59d;--bad:#ff5d73;--warn:#ffb84d}
+[data-theme=newyear]{--acc:#38bdf8;--acc2:#bae6fd;--acc3:#2563eb;--glow:#38bdf855;--deco:'❄';--deco2:'🎄'}
+[data-theme=halloween]{--acc:#f97316;--acc2:#fdba74;--acc3:#7c3aed;--glow:#f9731655;--deco:'🎃';--deco2:'🦇'}
+[data-theme=valentine]{--acc:#ec4899;--acc2:#fbcfe8;--acc3:#e11d48;--glow:#ec489955;--deco:'💖';--deco2:'💘'}
+[data-theme=spring]{--acc:#84cc16;--acc2:#fde68a;--acc3:#16a34a;--glow:#a3e63555;--deco:'🌷';--deco2:'🌸'}
+h1::after{content:var(--deco);margin-left:10px;font-size:20px}main::after{content:var(--deco2);position:fixed;right:18px;bottom:6px;font-size:150px;opacity:.06;pointer-events:none}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 40%,var(--btn));border-radius:9px}
+#fx,#cn{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}#fx span{position:absolute;top:-40px;opacity:0;animation:fall linear infinite}
+@keyframes fall{0%{transform:translate(0,-10vh) rotate(0);opacity:0}10%{opacity:.6}90%{opacity:.6}100%{transform:translate(var(--dx),110vh) rotate(360deg);opacity:0}}
+#cn::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px var(--glow),inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent);transition:.6s}
+#cn i{position:absolute;font-style:normal;line-height:1;filter:drop-shadow(0 4px 10px #0008);transform-origin:var(--o);animation:sway 4.5s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-5deg) scale(1)}to{transform:rotate(5deg) scale(1.06)}}
+#cn .tl{top:30px;left:216px;--o:top left}#cn .tr{top:36px;right:8px;--o:top right}#cn .bl{bottom:-4px;left:214px;--o:bottom left}#cn .br{bottom:-4px;right:6px;--o:bottom right}
+#cn .gl{top:34px;left:260px;right:60px;height:14px;display:flex;justify-content:space-between;animation:none}
+#cn .gl b{width:9px;height:9px;border-radius:50%;margin-top:3px;background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+aside,main{position:relative;z-index:1}.wrap{flex:1;display:flex;min-height:0}#tb{height:34px;flex:none;display:flex;justify-content:flex-end;-webkit-app-region:drag;position:relative;z-index:3}#tb button{all:unset;-webkit-app-region:no-drag;width:46px;text-align:center;color:var(--mut);line-height:34px;font-size:14px}#tb button:hover{background:var(--btn);color:var(--tx)}#tb button.x:hover{background:#e81123;color:#fff}.card.hero{background:linear-gradient(120deg,var(--card) 45%,var(--glow))}
+*{box-sizing:border-box}html{background:var(--bg)}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;display:flex;overflow:hidden;user-select:none;flex-direction:column}
+aside{width:216px;background:var(--bg);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px;flex:none}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin:0 8px 20px}
+.logo img{width:44px;height:44px;object-fit:contain;border-radius:10px}
+nav button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;color:var(--mut);width:calc(100% - 24px);transition:.15s;font-size:13.5px}
+nav button:hover{background:#ffffff0d;color:var(--tx)}
+nav button.on{background:linear-gradient(90deg,var(--glow),transparent);color:var(--tx);box-shadow:inset 2px 0 0 var(--acc)}
+.sp{flex:1}
+.foot{padding:0 8px}
+.foot select{min-width:0;width:100%;padding:8px 10px;font-size:12px;border-radius:10px}
+main{flex:1;overflow:auto;padding:28px 32px}
+h1{font-size:23px;margin:0 0 4px;letter-spacing:-.2px}.sub{color:var(--mut);margin:0 0 22px}
+.page{display:none;animation:in .22s ease-out}.page.on{display:block}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 6px 18px #0003}
+.card h3{margin:0 0 12px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.hero{display:flex;align-items:center;gap:22px}
+.orb{width:94px;height:94px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:var(--in);border:2px solid var(--line);transition:.3s;flex:none}
+.orb.on{background:radial-gradient(circle,#1d6b52,#12382f);border-color:var(--ok);box-shadow:0 0 40px #2ee59d55}
+.hero b{font-size:30px;display:block;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,var(--ok),#6ee7b7);-webkit-background-clip:text;color:transparent}
+.hero.off b{background:none;color:var(--tx)}
+.hero span{color:var(--mut)}
+.badge{display:inline-block;padding:4px 12px;border-radius:99px;border:1px solid #2ee59d66;background:#12382f88;color:var(--ok);font-size:12px;font-weight:700;letter-spacing:.08em;margin-bottom:8px}
+.hero.off .badge{border-color:var(--line);background:var(--in);color:var(--mut)}
+.mono{font:12px Consolas,monospace;color:var(--mut);margin-top:10px}
+.net{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.nt{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--in);border:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:#444;flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}.dot.bad{background:var(--bad)}
+.nt b{display:block;font-size:13px}.nt small{color:var(--mut);font-family:Consolas,monospace}
+.ta{font-family:Consolas,monospace;min-height:200px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,input,textarea{background:var(--in);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:10px 12px;font:inherit;outline:none;user-select:text}
+select:focus,input:focus,textarea:focus{border-color:var(--acc)}select{min-width:260px;flex:1}
+button.b{all:unset;cursor:pointer;padding:10px 18px;border-radius:10px;font-weight:600;background:var(--btn);transition:.15s;text-align:center}
+button.b:hover{background:var(--btn2);transform:translateY(-1px)}button.b:active{transform:none}button.b:disabled{opacity:.5;pointer-events:none}
+.pri{background:linear-gradient(135deg,var(--acc),var(--acc3))!important;box-shadow:0 6px 20px var(--glow)}.pri:hover{filter:brightness(1.12)}
+.dng{background:#3a1f2b!important;color:#ff8da0}.dng:hover{background:#52283a!important}
+.seg{display:flex;background:var(--in);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:7px 14px;border-radius:8px;color:var(--mut);font-size:13px}.seg button.on{background:var(--seg);color:var(--tx)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;background:var(--btn);color:var(--mut)}.pill.ok{background:#12382f;color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.dns{all:unset;cursor:pointer;display:block;padding:14px;border-radius:12px;background:var(--in);border:1px solid var(--line);transition:.15s}
+.dns:hover{border-color:var(--acc);transform:translateY(-2px)}.dns b{display:block}.dns small{color:var(--mut)}
+.dns.cf{border-color:#f6821f88;background:linear-gradient(135deg,#3a2a1c,var(--in))}
+.ad{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);gap:10px}.ad:last-child{border:0}.ad code{color:var(--acc2)}
+pre{background:#0a0c14;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;max-height:340px;overflow:auto;font:12.5px/1.5 Consolas,monospace;color:#c9d1ee;white-space:pre-wrap;user-select:text}
+textarea{width:100%;min-height:70px;resize:vertical}label{color:var(--mut);font-size:12px;display:block;margin:10px 0 6px}
+.hint{margin:10px 0 0;font-size:12px}
+#toast{position:fixed;right:24px;bottom:24px;padding:12px 18px;border-radius:12px;background:#1d2236;border:1px solid var(--line);transform:translateY(80px);opacity:0;transition:.25s;max-width:420px}
+#toast.s{transform:none;opacity:1}#toast.e{border-color:var(--bad);color:#ff9aa9}#toast.k{border-color:var(--ok)}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--seg);border-radius:9px}
+
+
+:root{--bg:#0c0a17;--a1:color-mix(in srgb,var(--acc) 30%,transparent);--a2:color-mix(in srgb,var(--acc3) 22%,transparent)}
+html,body{background:var(--bg)}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0}
+body::before{background:radial-gradient(900px 520px at 6% -8%,var(--a1),transparent 62%),radial-gradient(800px 560px at 104% 112%,var(--a2),transparent 62%),radial-gradient(520px 360px at 60% 50%,color-mix(in srgb,var(--acc) 7%,transparent),transparent 65%)}
+body::after{background:radial-gradient(760px 480px at 96% -6%,var(--a2),transparent 60%),radial-gradient(680px 500px at -6% 102%,var(--a1),transparent 60%);animation:drift 24s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0) scale(1);opacity:.7}to{transform:translate(-26px,18px) scale(1.12);opacity:1}}
+body[data-on]::after{background:radial-gradient(760px 480px at 96% -6%,#2ee59d33,transparent 60%),radial-gradient(680px 500px at -6% 102%,#2ee59d26,transparent 60%)}
+.wrap{padding:12px;gap:12px;position:relative;z-index:1}
+aside{background:#262c3a;border:1px solid #ffffff14;border-radius:16px;box-shadow:0 18px 50px #0008,inset 0 1px 0 #ffffff17;height:100%}
+main{background:rgba(30,35,52,.6);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid #ffffff14;border-radius:16px;box-shadow:0 18px 50px #0008,inset 0 1px 0 #ffffff17;padding-top:34px}
+#tb{position:fixed;top:12px;right:12px;height:34px;z-index:60;border-radius:0 16px 0 12px;overflow:hidden;background:#0000;-webkit-app-region:no-drag}
+#tb button{width:44px}
+#dg{position:fixed;top:0;left:0;right:0;height:12px;-webkit-app-region:drag;z-index:55}
+main h1,main .sub{-webkit-app-region:drag}
+.card{background:rgba(255,255,255,.045);border-color:#ffffff14;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px #0004,inset 0 1px 0 #ffffff12;transition:border-color .25s,box-shadow .25s,transform .25s}
+.card:hover{border-color:color-mix(in srgb,var(--acc) 45%,transparent);box-shadow:0 14px 36px #0005,0 0 26px var(--glow)}
+.card.hero{background:linear-gradient(120deg,rgba(255,255,255,.05) 40%,var(--glow))}
+main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 40%,#555a6d);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+#cn::before{inset:0;box-shadow:inset 0 0 90px var(--glow)}
+#cn .tl{top:44px;left:238px}#cn .tr{top:50px;right:20px}#cn .bl{bottom:6px;left:8px}#cn .br{bottom:6px;right:8px}#cn .gl{top:15px;left:260px;right:170px}
+.rz{position:fixed;z-index:70;-webkit-app-region:no-drag}
+.rz[data-r="0"]{left:0;top:10px;bottom:10px;width:5px;cursor:ew-resize}.rz[data-r="1"]{right:0;top:10px;bottom:10px;width:5px;cursor:ew-resize}
+.rz[data-r="2"]{top:0;left:10px;right:10px;height:5px;cursor:ns-resize}.rz[data-r="5"]{bottom:0;left:10px;right:10px;height:5px;cursor:ns-resize}
+.rz[data-r="3"]{left:0;top:0;width:10px;height:10px;cursor:nwse-resize}.rz[data-r="4"]{right:0;top:0;width:10px;height:10px;cursor:nesw-resize}
+.rz[data-r="6"]{left:0;bottom:0;width:10px;height:10px;cursor:nesw-resize}.rz[data-r="7"]{right:0;bottom:0;width:10px;height:10px;cursor:nwse-resize}
+#top{position:fixed;top:12px;right:144px;height:34px;z-index:60;display:flex;gap:8px;align-items:center}
+.chip{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 13px;height:28px;border-radius:10px;font-size:12.5px;color:var(--mut);background:#ffffff0d;border:1px solid #ffffff14;transition:.2s}
+.chip:hover{border-color:color-mix(in srgb,var(--acc) 50%,transparent);color:var(--tx)}.chip.ok{color:var(--ok);border-color:#2ee59d55;background:#2ee59d14}.chip.bad{color:var(--warn);border-color:#ffb84d55;background:#ffb84d14}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.ver{font:600 10.5px Consolas,monospace;padding:2px 7px;border-radius:7px;background:var(--glow);color:var(--acc2);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);margin-left:2px}
+.stt{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;margin-bottom:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff12;font-size:12.5px;color:var(--mut)}.stt b{color:var(--tx);font-weight:600}.stt b.ok{color:var(--ok)}
+.foot{margin-bottom:40px}
+*{scrollbar-width:none}*::-webkit-scrollbar{width:0;height:0;display:none}
+.dns{display:flex!important;align-items:center;gap:12px}.dt{min-width:0}
+.di{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 16%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);color:var(--acc2);transition:.2s}
+.di svg{width:22px;height:22px;fill:currentColor}.di.r svg{fill:none}.dns:hover .di{transform:scale(1.08) rotate(-4deg);box-shadow:0 0 18px var(--glow)}
+.di.cf{color:#f6821f;background:#f6821f1f;border-color:#f6821f55}.di.g{color:#8ab4f8;background:#4285f41f;border-color:#4285f455}.di.q{color:#a78bfa;background:#8b5cf61f;border-color:#8b5cf655}.di.r{color:#ff8da0;background:#ff5d731f;border-color:#ff5d7355}
+textarea{scrollbar-width:thin;scrollbar-color:var(--acc) transparent}textarea::-webkit-scrollbar{width:8px;height:8px;display:block}textarea::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 55%,transparent);border-radius:8px}
+</style></head><body>
+<div id="fx"></div><div id="cn"></div><div id="dg"></div><div class="rz" data-r="0" onmousedown="win('rs0')"></div><div class="rz" data-r="1" onmousedown="win('rs1')"></div><div class="rz" data-r="2" onmousedown="win('rs2')"></div><div class="rz" data-r="3" onmousedown="win('rs3')"></div><div class="rz" data-r="4" onmousedown="win('rs4')"></div><div class="rz" data-r="5" onmousedown="win('rs5')"></div><div class="rz" data-r="6" onmousedown="win('rs6')"></div><div class="rz" data-r="7" onmousedown="win('rs7')"></div><div id="top"><button class="chip" id="cadm" title="Права администратора"><i></i>Админ</button><button class="chip" id="cauto" title="Автозапуск = служба Windows: клик — установить со стратегией / удалить" onclick="autoStart()"><i></i>Автозапуск</button><button class="chip" title="Завершить все процессы winws2" onclick="post('kill',{},'Процессы winws2 завершены')">🧹 Очистить</button></div><div id="tb"><button onclick="win('min')">&#8211;</button><button onclick="win('max')">&#9633;</button><button class="x" onclick="win('close')">&#10005;</button></div><div class="wrap"><aside>
+<div class="logo"><img id="logo" src="/themes/default.gif" alt="">Zapret<span class="ver">v2.0</span></div>
+<nav>
+<button class="on" data-p="home">🏠 Главная</button>
+<button data-p="dns">🌐 DNS и Hosts</button>
+<button data-p="lists">☰ Списки</button>
+<button data-p="bc">🔬 BlockCheck</button>
+<button data-p="log">📜 Журнал</button>
+</nav>
+<div class="sp"></div>
+<div class="foot"><div class="stt">Обход<b id="sbp">—</b></div><div class="stt">Служба<b id="sbs">—</b></div><div class="stt">Игры<b id="sbg">—</b></div><div class="stt" style="cursor:pointer" title="Закрытие окна сворачивает приложение в трей" onclick="post('tray',{mode:S.tray?'off':'on'})">В трей<b id="sbt">—</b></div><select id="theme" onchange="post('theme',{name:this.value},'Тема изменена')">
+<option value="auto">Тема: авто</option><option value="default">Обычная</option><option value="newyear">Зима · Новый год</option><option value="halloween">Хэллоуин</option><option value="valentine">День влюблённых · 14 февраля</option><option value="spring">Весна · 8 марта</option>
+</select></div>
+</aside>
+<main>
+<section class="page on" id="home"><h1>Главная</h1><p class="sub">Запуск обхода и выбор стратегии</p>
+<div class="card hero" id="hero"><div style="flex:1"><div class="badge" id="bdg">● …</div><b id="st">…</b><span id="sts"></span><div class="mono" id="pid"></div></div><div class="orb" id="orb">🛡</div>
+<button class="b pri" id="bgo" onclick="toggle()">Запустить</button></div>
+<div class="card"><h3>Связь<button class="b" style="padding:4px 12px" onclick="testNet()">Проверить</button></h3><div class="net" id="net">
+<div class="nt"><i class="dot" id="d_youtube"></i><div><b>YouTube</b><small id="m_youtube">—</small></div></div>
+<div class="nt"><i class="dot" id="d_video"></i><div><b>GoogleVideo</b><small id="m_video">—</small></div></div>
+<div class="nt"><i class="dot" id="d_discord"></i><div><b>Discord</b><small id="m_discord">—</small></div></div>
+<div class="nt"><i class="dot" id="d_gateway"></i><div><b>Discord Gateway</b><small id="m_gateway">—</small></div></div></div></div>
+<div class="card"><h3>Стратегия</h3><div class="row"><select id="strat" onchange="sel=this.value"></select>
+<button class="b" onclick="restart()">Перезапустить</button></div></div>
+<div class="card"><h3>Служба Windows — запасной вариант управления</h3><div class="row"><span id="svc" class="pill">…</span><div class="sp" style="flex:1"></div>
+<button class="b" onclick="post('service/start',{},'Служба запущена')">▶</button><button class="b" onclick="post('service/stop',{},'Служба остановлена')">■</button>
+<button class="b" onclick="post('service/install',{name:sel},'Служба установлена')">Установить со стратегией</button>
+<button class="b dng" onclick="post('service/remove',{},'Служба удалена')">Удалить</button></div></div>
+<div class="card"><h3>Игровой фильтр</h3><div class="row"><div class="seg" id="game">
+<button data-m="disabled">Выкл</button><button data-m="all">TCP + UDP</button><button data-m="tcp">TCP</button><button data-m="udp">UDP</button></div>
+<span class="sub" style="margin:0;font-size:12px">применяется при следующем запуске</span><div class="sp" style="flex:1"></div><button class="b" onclick="post('open',{},'Папка открыта')">📁 Папка</button></div></div></section>
+
+<section class="page" id="dns"><h1>DNS</h1><p class="sub">Замена DNS-серверов на активных адаптерах</p>
+<div class="card"><h3>Пресеты</h3><div class="grid">
+<button class="dns cf" onclick="dns('cloudflare')"><span class="di cf"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.6 4.7 4.7 0 0 1 17.5 18z"/></svg></span><span class="dt"><b>Cloudflare</b><small>1.1.1.1 + 1.0.0.1</small></span></button>
+<button class="dns" onclick="dns('google')"><span class="di g"><svg viewBox="0 0 24 24"><path d="M21 12.2c0-.6-.06-1.1-.16-1.6H12v3.1h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-6.8z"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z"/><path d="M12 6.3c1.4 0 2.7.5 3.7 1.4l2.8-2.8A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z"/></svg></span><span class="dt"><b>Google + Cloudflare</b><small>8.8.8.8 + 1.1.1.1</small></span></button>
+<button class="dns" onclick="dns('quad9')"><span class="di q"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-2.9 8.1-7 9.5-4.1-1.4-7-5.1-7-9.5V6z"/><text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="700" fill="#1f2431" stroke="none" font-family="Segoe UI,sans-serif">9</text></svg></span><span class="dt"><b>Quad9 + Cloudflare</b><small>9.9.9.9 + 1.0.0.1</small></span></button>
+<button class="dns" onclick="dns('auto')"><span class="di r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span><span class="dt"><b>Очистить DNS</b><small>вернуть авто (провайдер / роутер)</small></span></button></div>
+<label>Свои адреса</label><div class="row"><input id="c1" placeholder="1.1.1.1"><input id="c2" placeholder="1.0.0.1">
+<button class="b" onclick="dns('custom',[c1.value,c2.value])">Применить</button></div></div>
+<div class="card"><h3>Файл hosts</h3><div class="row"><span class="pill" id="hst">не проверялся</span><div style="flex:1"></div>
+<button class="b" onclick="hostsCheck()">Проверить hosts</button><button class="b" onclick="post('hosts/open',{},'Открыт эталон и папка hosts')">Открыть для правки</button></div>
+</div>
+<div class="card"><h3>Текущие настройки</h3><div id="dnslist" class="sub">…</div><button class="b" onclick="loadDns()">Обновить</button></div></section>
+
+<section class="page" id="bc"><h1>BlockCheck</h1><p class="sub">Подбор стратегий под вашего провайдера: сначала проверяются ваши TestA / TestA_Beta / Test_Beta, затем варианты blockcheck2</p>
+<div class="card"><h3>Параметры</h3><label>Домены (через пробел)</label><textarea id="doms">www.youtube.com discord.com gateway.discord.gg redirector.googlevideo.com store.steampowered.com steamcommunity.com</textarea>
+<label>Глубина</label><div class="row"><div class="seg" id="lvl"><button data-m="veryquick">veryquick</button><button data-m="quick" class="on">quick</button><button data-m="standard">standard</button><button data-m="force">force</button></div>
+<div style="flex:1"></div><button class="b pri" id="bcgo" onclick="bcToggle()">▶ Запустить подбор</button></div>
+</div>
+<div class="card"><h3>Ход проверки</h3><div style="height:8px;background:var(--in);border-radius:9px;overflow:hidden;margin-bottom:12px"><div id="bar" style="height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:.3s"></div></div><pre id="bclog" style="max-height:200px">Не запускалось.</pre></div>
+<div class="card"><h3>Выбор по группам</h3><div id="bcgrp" class="sub">Пока пусто.</div><div class="row" style="margin-top:12px"><button class="b pri" onclick="applyBc('')">✔ Применить лучшие по группам</button></div></div>
+<div class="card"><h3>Все рабочие стратегии (одна на все группы)</h3><div id="bcres" class="sub">Пока пусто.</div></div></section>
+
+<section class="page" id="lists"><h1>Списки</h1><p class="sub">Списки (применяются при следующем запуске)</p>
+<div class="card"><div class="seg" id="lsel" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:2px"><button data-k="main" class="on">Основной</button><button data-k="google">Google</button><button data-k="mexclude">Исключения</button><button data-k="mipset">IP-исключения</button><button data-k="mall">IP-все</button></div>
+<textarea id="ltxt" class="ta" style="width:100%"></textarea><div class="row" style="margin-top:12px"><button class="b pri" onclick="saveList()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку · изменения применяются после перезапуска обхода</span></div></div><div class="card"><h3>Пользовательские списки</h3><div class="seg" id="usel" style="margin-bottom:12px;display:inline-flex"><button data-k="general" class="on">Свои домены</button><button data-k="exclude">Исключения доменов</button><button data-k="ipset">Исключения IP</button></div>
+<textarea id="utxt" class="ta" style="width:100%;min-height:140px"></textarea><div class="row" style="margin-top:12px"><button class="b pri" onclick="saveU()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку</span></div></div></section>
+<section class="page" id="log"><h1>Журнал</h1><p class="sub">События программы</p><div class="card"><pre id="logbox"></pre></div></section>
+</main></div><div id="toast"></div>
+<script>
+const T=new URLSearchParams(location.search).get('t')||sessionStorage.t;sessionStorage.t=T;const FX={newyear:['❄','❅','❆'],halloween:['🦇','🎃','🕸'],valentine:['💗','💖','♥'],spring:['🌸','🌼','🌷','🍃']},ORB={default:'🛡',newyear:'🎄',halloween:'🎃',valentine:'💘',spring:'🌷'},
+CN={newyear:['⛄','🎄','🎁','🎅'],halloween:['🕸','🎃','👻','🦇'],valentine:['💞','🌹','💝','💘'],spring:['🌿','🌷','🌸','🦋']},
+LIGHTS={newyear:['#ef4444','#22c55e','#38bdf8','#facc15'],halloween:['#f97316','#a855f7','#84cc16'],valentine:['#ec4899','#fb7185','#f9a8d4'],spring:['#84cc16','#f472b6','#fde047','#38bdf8']};let curTh='';
+function applyTheme(t){if(t==curTh)return;curTh=t;document.documentElement.dataset.theme=t;$('orb').textContent=ORB[t]||'🛡';
+const f=$('fx');f.innerHTML='';(FX[t]||[]).forEach((c,k,a)=>{for(let i=0;i<7;i++){const e=document.createElement('span');e.textContent=c;e.style.cssText=`left:${Math.random()*100}%;font-size:${12+Math.random()*14}px;animation-duration:${9+Math.random()*10}s;animation-delay:${-Math.random()*18}s;--dx:${Math.random()*120-60}px;color:var(--acc2)`;f.appendChild(e)}});
+const n=$('cn');n.innerHTML='';const c=CN[t];if(!c)return;['tl','tr','bl','br'].forEach((p,i)=>{const e=document.createElement('i');e.className=p;e.textContent=c[i];e.style.fontSize=(i<2?34:64)+'px';e.style.animationDelay=-i*1.1+'s';n.appendChild(e)});
+const L=LIGHTS[t],g=document.createElement('i');g.className='gl';for(let i=0;i<24;i++){const b=document.createElement('b');b.style.cssText=`--c:${L[i%L.length]};animation-delay:${-(i%5)*.35}s`;g.appendChild(b)}n.appendChild(g)}
+let sel='',S={},$=id=>document.getElementById(id);
+async function api(p,b){const r=await fetch('/api/'+p,{method:'POST',headers:{'X-T':T},body:JSON.stringify(b||{})});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.data}
+const win=a=>api('win',{name:a}).catch(()=>{});
+document.addEventListener('mousedown',e=>{if(e.button==0&&e.target.closest('#dg,#top,.logo,main h1,main .sub')&&!e.target.closest('button,select,input'))win('drag')});
+document.addEventListener('keydown',e=>{const m=document.querySelector('main'),k=e.key;if(e.target.closest&&e.target.closest('textarea,input,select')||e.ctrlKey||e.altKey)return;
+const d={PageDown:1,PageUp:-1,' ':e.shiftKey?-1:1}[k];if(d){m.scrollBy({top:d*m.clientHeight*.9,behavior:'smooth'});e.preventDefault()}else if(k=='Home')m.scrollTo({top:0,behavior:'smooth'});else if(k=='End')m.scrollTo({top:m.scrollHeight,behavior:'smooth'})});
+document.addEventListener('dblclick',e=>{if(e.target.closest('#dg,#top,.logo,main h1,main .sub')&&!e.target.closest('button,select,input'))win('max')});
+function toast(m,c){const t=$('toast');t.textContent=m;t.className='s '+(c||'k');clearTimeout(t._);t._=setTimeout(()=>t.className='',3500)}
+async function post(p,b,ok){try{const d=await api(p,b);if(ok)toast(ok);refresh();return d}catch(e){toast(e.message,'e')}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.page').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.p).classList.add('on');if(b.dataset.p=='dns')loadDns();if(b.dataset.p=='bc')loadBc();if(b.dataset.p=='lists')loadList();loadU();if(b.dataset.p=='log')loadLog()});
+async function refresh(){try{S=await api('state');}catch(e){return}
+ $('orb').className='orb'+(S.running?' on':'');$('hero').classList.toggle('off',!S.running);document.body.toggleAttribute('data-on',!!S.running);$('bdg').textContent=S.running?'● ОБХОД АКТИВЕН':'● ОБХОД ВЫКЛЮЧЕН';$('st').textContent=S.running?'Обход работает':'Обход выключен';
+ $('sts').textContent=S.running?'Стратегия: '+((S.service=='running'&&S.serviceStrategy)||S.selected||'—'):'Выберите стратегию и нажмите «Запустить»';$('bgo').textContent=S.running?'Остановить':'Запустить';
+ const s=$('strat');if(document.activeElement!==s){if(!sel)sel=S.selected;s.innerHTML=S.strategies.map(n=>`<option ${n==sel?'selected':''}>${n}</option>`).join('')}
+ const sv=$('svc');sv.className='pill'+(S.service=='running'?' ok':'');sv.textContent=S.service=='none'?'служба не установлена':'служба: '+(S.service=='running'?'работает':'остановлена')+(S.serviceStrategy?' · '+S.serviceStrategy:'');
+ document.querySelectorAll('#game button').forEach(b=>b.classList.toggle('on',b.dataset.m==S.game));
+ if(S.notice)toast(S.notice);chips();applyTheme(S.theme);$('logo').src='/themes/'+S.theme+'.gif';$('theme').value=S.themeMode;$('pid').textContent=S.pid?'PID: '+S.pid:''}
+const autoStart=()=>S.service=='none'?post('service/install',{name:sel},'Автозапуск включён (служба)'):post('service/remove',{},'Автозапуск выключен');
+function chips(){const a=$('cadm');a.className='chip '+(S.admin?'ok':'bad');a.lastChild.textContent=S.admin?'Админ':'Не админ';
+$('cauto').className='chip '+(S.service!='none'?'ok':'');
+const set=(id,t,ok)=>{const e=$(id);e.textContent=t;e.className=ok?'ok':''};
+set('sbt',S.tray?'Вкл':'Выкл',S.tray);set('sbp',S.running?'Работает':'Выкл',S.running);set('sbs',S.service=='none'?'Нет':S.service=='running'?'Активна':'Остановлена',S.service=='running');set('sbg',{disabled:'Выкл',all:'TCP+UDP',tcp:'TCP',udp:'UDP'}[S.game]||'Выкл',S.game&&S.game!='disabled')}
+const toggle=()=>S.running?post('stop',{},'Остановлено'):post('start',{name:sel},'Запущено: '+sel);
+const restart=()=>post('start',{name:sel},'Перезапущено: '+sel);
+document.querySelectorAll('#game button').forEach(b=>b.onclick=()=>post('game',{mode:b.dataset.m},'Игровой фильтр: '+b.textContent));
+async function testNet(){for(const k of ['youtube','video','discord','gateway']){$('d_'+k).className='dot';$('m_'+k).textContent='…'}try{const r=await api('net');for(const k in r){$('d_'+k).className='dot '+(r[k]>=0?'ok':'bad');$('m_'+k).textContent=r[k]>=0?r[k]+' ms':'нет связи'}}catch(e){toast(e.message,'e')}}
+async function hostsCheck(){const h=$('hst');h.className='pill';h.textContent='проверка…';try{const r=await api('hosts/check');h.className='pill'+(r.uptodate?' ok':'');h.textContent=r.uptodate?'hosts актуален':'hosts нужно обновить'+(r.youtube?' · есть записи youtube':'')}catch(e){h.textContent='ошибка';toast(e.message,'e')}}
+let LK='main';async function loadList(k){LK=k||LK;document.querySelectorAll('#lsel button').forEach(b=>b.classList.toggle('on',b.dataset.k==LK));try{$('ltxt').value=await api('list/get',{name:LK})}catch(e){toast(e.message,'e')}}
+document.querySelectorAll('#lsel button').forEach(b=>b.onclick=()=>loadList(b.dataset.k));let UK='general';async function loadU(k){UK=k||UK;document.querySelectorAll('#usel button').forEach(b=>b.classList.toggle('on',b.dataset.k==UK));try{$('utxt').value=await api('list/get',{name:UK})}catch(e){toast(e.message,'e')}}
+document.querySelectorAll('#usel button').forEach(b=>b.onclick=()=>loadU(b.dataset.k));const saveU=()=>post('list/set',{name:UK,text:$('utxt').value},'Список сохранён');
+const saveList=()=>post('list/set',{name:LK,text:$('ltxt').value},'Список сохранён');
+async function loadDns(){try{const d=await api('dns');$('dnslist').innerHTML=d.length?d.map(a=>`<div class="ad"><span>${a.name}</span><code>${a.dns}</code></div>`).join(''):'Активных адаптеров не найдено'}catch(e){toast(e.message,'e')}}
+async function dns(p,c){await post('dns/set',{preset:p,custom:c||[]},'DNS применён');loadDns()}
+document.querySelectorAll('#lvl button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lvl button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+let BC={};async function loadBc(){try{BC=await api('bc/status');$('bcgo').textContent=BC.running?'■ Остановить':'▶ Запустить подбор';$('bar').style.width=(BC.total?BC.cur/BC.total*100:0)+'%';
+ $('bcgrp').innerHTML=BC.groups&&BC.groups.length?BC.groups.map(g=>`<div class="ad"><span>${g.group}<br><small style="color:var(--acc2)">${g.name}</small></span><code>${g.ok}/${g.total}</code></div>`).join(''):'Пока пусто.';
+ if(BC.log&&BC.log.length){const l=$('bclog');l.textContent=BC.log.join('\n');l.scrollTop=1e9}
+ $('bcres').innerHTML=BC.results&&BC.results.length?BC.results.map(r=>`<div class="ad"><span>${r.name} <code>${r.ok}/${r.total}</code></span><button class="b" onclick="applyBc('${r.id}')">Применить</button></div>`).join(''):(BC.done?'Рабочих стратегий не найдено.':'Пока пусто.')}catch(e){}}
+async function bcToggle(){if(BC.running){await post('bc/stop',{},'Останавливаю…')}else{await post('bc/start',{domains:$('doms').value,level:(document.querySelector('#lvl .on')||{dataset:{m:'quick'}}).dataset.m},'Подбор запущен')}loadBc()}
+async function applyBc(id){try{const n=await api('bc/apply',{id});sel=n;toast('Создана и выбрана стратегия '+n);refresh()}catch(e){toast(e.message,'e')}}
+async function loadLog(){try{const l=await api('log');const b=$('logbox');b.textContent=l.join('\n')||'Пусто';b.scrollTop=1e9}catch(e){}}
+setInterval(()=>api('ping').catch(()=>{}),4000);setInterval(()=>{refresh();if($('log').classList.contains('on'))loadLog();if($('bc').classList.contains('on'))loadBc()},4000);api('ping');refresh();testNet();
+</script></body></html>
