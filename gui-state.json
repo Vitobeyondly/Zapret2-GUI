@@ -1,1 +1,1 @@
-{"Selected":"Test_Beta","Theme":"default","NoTray":false}
+{"Selected":"Test_Beta","Theme":"default","NoTray":false,"TgPort":1443,"TgSecret":"6d698fe02be7fd742f8f241dabf614d3","TgAuto":true,"TgX":{"Host":"0.0.0.0","DC":"2:149.154.167.220\n4:149.154.167.220","CF":true,"CFDom":"","Wk":"","NoTLS":true,"Buf":256,"Pool":4,"Verbose":false,"Set":true}}
