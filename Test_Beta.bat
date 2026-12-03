@@ -20,8 +20,9 @@ start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2
 --lua-init=@"%LUA%zapret-lib.lua" ^
 --lua-init=@"%LUA%zapret-antidpi.lua" ^
 --lua-init=@"%LUA%wssize-compensate.lua" ^
+--lua-init=@"%LUA%wssize-retry.lua" ^
 --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 ^
---lua-desync=wssize_compensate --in-range=x ^
+--lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x ^
 --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello ^
 --lua-desync=fake:blob=zero4:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 ^
 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero --new ^
