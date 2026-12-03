@@ -24,8 +24,13 @@ func darkTitlebar(hwnd uintptr) {
 }
 
 func runWindow(url string) bool {
+	os.RemoveAll(filepath.Join(os.Getenv("LocalAppData"), "ZapretGUI"))
+	dp := filepath.Join(os.TempDir(), "ZapretGUI-wv")
+	os.RemoveAll(dp)
+	defer os.RemoveAll(dp)
+	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disk-cache-size=1 --media-cache-size=1 --disable-gpu-shader-disk-cache --disable-gpu-program-cache --disable-logging --no-pings --disable-background-networking --disable-component-update --disable-sync --disable-breakpad")
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
-		DataPath:      filepath.Join(os.Getenv("LocalAppData"), "ZapretGUI"),
+		DataPath:      dp,
 		WindowOptions: webview2.WindowOptions{Title: "Zapret", Width: 1180, Height: 780, Center: true, IconId: 2},
 	})
 	if w == nil {
@@ -40,6 +45,13 @@ func runWindow(url string) bool {
 	darkTitlebar(uintptr(w.Window()))
 	trayApplyNow()
 	defer trayRemove()
+	if startHidden() {
+		n := uintptr(6)
+		if trayShown {
+			n = 0
+		}
+		u32.NewProc("ShowWindow").Call(hwnd, n)
+	}
 	w.SetDarkBackground(0x0c, 0x0a, 0x17)
 	w.Navigate(url)
 	w.Run()

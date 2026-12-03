@@ -103,6 +103,11 @@ func statePath() string { return filepath.Join(root, "gui-state.json") }
 type gstate struct {
 	Selected, Theme string
 	NoTray          bool
+	AutoRun         bool
+	TgPort          int
+	TgSecret        string
+	TgAuto          bool
+	TgX             tgExtra
 }
 
 func trayEnabled() bool { return !readState().NoTray }
@@ -226,6 +231,47 @@ func gameCfg() (mode, tcp, udp string) {
 	return
 }
 
+var ytActs = map[string][2]string{
+	"ws-fake":      {"--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero", "--blob=gz:0x00000000"},
+	"ws-disorder":  {"--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero", ""},
+	"ws-disorder2": {"--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero", ""},
+}
+
+// режим читается из того же файла, что и в service.bat
+func ytWSMode() string {
+	b, err := os.ReadFile(filepath.Join(root, "utils", "youtube_ws.enabled"))
+	if err != nil {
+		return "ws-disorder"
+	}
+	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+		if k, v, ok := strings.Cut(l, "="); ok && strings.ToLower(strings.TrimSpace(k)) == "mode" {
+			if m := strings.ToLower(strings.TrimSpace(v)); ytActs[m][0] != "" {
+				return m
+			}
+		}
+	}
+	return "disabled"
+}
+
+func ytWSArgs(m string) (opts, prof string) {
+	a, ok := ytActs[m]
+	if !ok {
+		return
+	}
+	opts = strings.TrimSpace(`--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"..\lua\wssize-compensate.lua" --lua-init=@"..\lua\wssize-retry.lua" ` + a[1])
+	prof = "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello " + a[0] + " --new"
+	return
+}
+
+func setYtWS(m string) error {
+	if _, ok := ytActs[m]; !ok && m != "disabled" {
+		return errors.New("неверный режим")
+	}
+	p := filepath.Join(root, "utils", "youtube_ws.enabled")
+	os.MkdirAll(filepath.Dir(p), 0755)
+	return os.WriteFile(p, []byte("mode="+m+"\r\n"), 0644)
+}
+
 func gameMode() string { m, _, _ := gameCfg(); return m }
 
 func setGame(m string) error {
@@ -321,7 +367,8 @@ func parseArgs(n string) (string, error) {
 	if gm == "all" || gm == "udp" {
 		udp = gu
 	}
-	rep := strings.NewReplacer("%BIN%", `.\`, "%LISTS%", `..\lists\`, "%LUA%", `..\lua\`,
+	yo, yp := ytWSArgs(ytWSMode())
+	rep := strings.NewReplacer("%YoutubeWSOptions%", yo, "%YoutubeWSProfile%", yp, "%BIN%", `.\`, "%LISTS%", `..\lists\`, "%LUA%", `..\lua\`,
 		"%GameFilterTCP%", tcp, "%GameFilterUDP%", udp, "%GameFilter%", tcp)
 	args := []string{"--chdir"}
 	capture := 0
@@ -459,7 +506,7 @@ func api(path string, h func(r req) (any, error)) {
 		}
 		var r req
 		if hr.Method == "POST" {
-			json.NewDecoder(http.MaxBytesReader(w, hr.Body, 1<<16)).Decode(&r)
+			json.NewDecoder(http.MaxBytesReader(w, hr.Body, 16<<20)).Decode(&r)
 		}
 		d, err := h(r)
 		if err != nil {
@@ -503,6 +550,12 @@ func main() {
 		relaunchAdmin(exe)
 		return
 	}
+	if self, err := os.Executable(); err == nil {
+		os.Remove(self + ".old")
+	}
+	if !test && !singleInstance() {
+		return
+	}
 	tb := make([]byte, 16)
 	rand.Read(tb)
 	token = hex.EncodeToString(tb)
@@ -540,6 +593,35 @@ func main() {
 		trayApply()
 		return nil, nil
 	})
+	api("/api/autorun", func(r req) (any, error) {
+		if err := autostartSet(r.Mode == "on"); err != nil {
+			return nil, err
+		}
+		s := readState()
+		s.AutoRun = r.Mode == "on"
+		writeState(s)
+		return nil, nil
+	})
+	api("/api/tg/state", func(req) (any, error) { return tgState(), nil })
+	api("/api/tg/start", func(req) (any, error) { return nil, tgStart() })
+	api("/api/tg/stop", func(req) (any, error) { tgStop(); return nil, nil })
+	api("/api/tg/set", func(r req) (any, error) { return nil, tgSet(r.Text) })
+	api("/api/tg/test", func(r req) (any, error) { return nil, tgTest(r.Mode) })
+	api("/api/tg/secret", func(req) (any, error) {
+		b := make([]byte, 16)
+		rand.Read(b)
+		s := readState()
+		s.TgSecret = hex.EncodeToString(b)
+		writeState(s)
+		if tgRunning() {
+			tgStop()
+			return nil, tgStart()
+		}
+		return nil, nil
+	})
+	api("/api/tg/open", func(req) (any, error) { return nil, shellOpen(tgLink(tgGet()), "") })
+	api("/api/upd/check", func(req) (any, error) { return updCheck() })
+	api("/api/upd/install", func(req) (any, error) { return nil, updInstall() })
 	api("/api/kill", func(req) (any, error) { killAll(); return nil, nil })
 	api("/api/win", func(r req) (any, error) { winCmd(r.Name); return nil, nil })
 	api("/api/ping", func(req) (any, error) {
@@ -559,12 +641,13 @@ func main() {
 			sel = l[0]
 		}
 		return map[string]any{"running": isRunning(), "service": sv, "serviceStrategy": ss, "strategies": l,
-			"selected": sel, "theme": themeInfo()["theme"], "themeMode": themeInfo()["mode"], "game": gameMode(), "admin": isAdmin(), "tray": trayEnabled(), "notice": takeNotice(), "root": root, "pid": pidIf()}, nil
+			"selected": sel, "theme": themeInfo()["theme"], "themeMode": themeInfo()["mode"], "game": gameMode(), "ytws": ytWSMode(), "admin": isAdmin(), "tray": trayEnabled(), "autorun": readState().AutoRun, "notice": takeNotice(), "root": root, "pid": pidIf(), "ver": appVersion}, nil
 	})
 	api("/api/start", func(r req) (any, error) { return nil, startStrategy(r.Name) })
 	api("/api/stop", func(req) (any, error) { killAll(); logf("Zapret остановлен"); return nil, nil })
 	api("/api/service/install", func(r req) (any, error) { return nil, installService(r.Name) })
 	api("/api/service/remove", func(req) (any, error) { removeService(); return nil, nil })
+	api("/api/ytws", func(r req) (any, error) { return nil, setYtWS(r.Mode) })
 	api("/api/game", func(r req) (any, error) { return nil, setGame(r.Mode) })
 	api("/api/service/start", func(req) (any, error) {
 		killAll()
@@ -604,6 +687,11 @@ func main() {
 	url := fmt.Sprintf("http://127.0.0.1:%d/?t=%s", ln.Addr().(*net.TCPAddr).Port, token)
 	fmt.Println(url)
 	logf("Zapret GUI запущен: %s", root)
+	if readState().TgAuto {
+		if err := tgStart(); err != nil {
+			logf("Telegram прокси: %v", err)
+		}
+	}
 	start := time.Now()
 	go func() {
 		for range time.Tick(3 * time.Second) {

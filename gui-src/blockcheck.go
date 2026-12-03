@@ -130,7 +130,7 @@ func knownCands() []cand { return knownChains("tls") }
 func knownChains(kind string) []cand {
 	var out []cand
 	seen := map[string]bool{}
-	files := []string{"TestA", "TestA_Beta", "Test_Beta", "Beeline_Moscow", "general (ALT13)", "general (EXP)", "general (FAKE TLS AUTO ALT3)", "general (YouTube WS)"}
+	files := []string{"TestA", "TestA_Beta", "Test_Beta", "Beeline_Moscow", "general (ALT13)", "general (EXP)", "general (FAKE TLS AUTO ALT3)"}
 	if kind != "tls" {
 		files = []string{"general", "TestA", "TestA_Beta", "Test_Beta", "Beeline_Moscow"}
 		m, _ := filepath.Glob(filepath.Join(root, "general (*).bat"))
@@ -312,9 +312,9 @@ func winwsArgs(domains string, desync []string) []string {
 		`--lua-init=@..\lua\blobs.lua`, `--lua-init=@..\lua\zapret-lib.lua`, `--lua-init=@..\lua\zapret-antidpi.lua`}
 	ws := len(desync) > 0 && strings.HasPrefix(desync[0], "wssize")
 	if ws {
-		a = append(a, "--wf-tcp-empty=1", "--ipcache-hostname=1", `--lua-init=@..\lua\wssize-compensate.lua`,
+		a = append(a, "--wf-tcp-empty=1", "--ipcache-hostname=1", `--lua-init=@..\lua\wssize-compensate.lua`, `--lua-init=@..\lua\wssize-retry.lua`,
 			"--filter-tcp=443", "--filter-l7=tls", "--hostlist-domains="+domains,
-			"--payload=all", "--in-range=-s1", "--lua-desync=wssize_compensate", "--in-range=x", "--lua-desync="+desync[0], "--payload=tls_client_hello")
+			"--payload=all", "--in-range=-s1", "--lua-desync=wssize_first_retry", "--lua-desync=wssize_compensate", "--in-range=x", "--lua-desync="+desync[0], "--payload=tls_client_hello")
 		desync = desync[1:]
 	} else {
 		a = append(a, "--filter-tcp=443", "--filter-l7=tls", "--hostlist-domains="+domains, "--out-range=-d10", "--payload=tls_client_hello")
@@ -744,6 +744,7 @@ func genBat(d map[string]string, httpChain, quicChain []string) (string, error) 
 		return "", errors.New("не найден general.bat")
 	}
 	g := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	g = strings.NewReplacer(" %YoutubeWSOptions%", "", "%YoutubeWSProfile% ^\n", "").Replace(g)
 	idx := strings.Index(g, "--name=\"")
 	if idx < 0 {
 		return "", errors.New("неожиданный формат general.bat")
@@ -769,7 +770,7 @@ func genBat(d map[string]string, httpChain, quicChain []string) (string, error) 
 			gv := ""
 			if strings.HasPrefix(ch[0], "wssize") && len(ch) > 1 {
 				out = wsHeader(out)
-				gv = "--name=\"Googlevideo\" ^\n--filter-tcp=443 ^\n--hostlist-domains=googlevideo.com ^\n--payload=all ^\n--in-range=-s1 ^\n--lua-desync=wssize_compensate ^\n--in-range=x ^\n--lua-desync=" + ch[0] + " ^\n--payload=tls_client_hello ^\n" + chainLines(ch[1:]) + "--new ^\n\n"
+				gv = "--name=\"Googlevideo\" ^\n--filter-tcp=443 ^\n--hostlist-domains=googlevideo.com ^\n--payload=all ^\n--in-range=-s1 ^\n--lua-desync=wssize_first_retry ^\n--lua-desync=wssize_compensate ^\n--in-range=x ^\n--lua-desync=" + ch[0] + " ^\n--payload=tls_client_hello ^\n" + chainLines(ch[1:]) + "--new ^\n\n"
 				ch = ch[1:]
 			}
 			p = gv + swapChain(p, ch, true)
@@ -796,5 +797,5 @@ func genBat(d map[string]string, httpChain, quicChain []string) (string, error) 
 
 func wsHeader(h string) string {
 	h = strings.Replace(h, "^\n", "^\n--wf-tcp-empty=1 --ipcache-hostname=1 ^\n--blob=zero4:0x00000000 ^\n", 1)
-	return strings.Replace(h, "--lua-init=@\"%LUA%zapret-antidpi.lua\" ^\n", "--lua-init=@\"%LUA%zapret-antidpi.lua\" ^\n--lua-init=@\"%LUA%wssize-compensate.lua\" ^\n", 1)
+	return strings.Replace(h, "--lua-init=@\"%LUA%zapret-antidpi.lua\" ^\n", "--lua-init=@\"%LUA%zapret-antidpi.lua\" ^\n--lua-init=@\"%LUA%wssize-compensate.lua\" ^\n--lua-init=@\"%LUA%wssize-retry.lua\" ^\n", 1)
 }

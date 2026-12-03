@@ -3,9 +3,15 @@
 package main
 
 import (
+	"encoding/xml"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
+	"time"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -20,7 +26,54 @@ func isAdmin() bool { r, _, _ := shell32.NewProc("IsUserAnAdmin").Call(); return
 func relaunchAdmin(exe string) {
 	v, _ := syscall.UTF16PtrFromString("runas")
 	f, _ := syscall.UTF16PtrFromString(exe)
-	shell32.NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(v)), uintptr(unsafe.Pointer(f)), 0, 0, 1)
+	var p *uint16
+	if startHidden() {
+		p, _ = syscall.UTF16PtrFromString("-tray")
+	}
+	shell32.NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(v)), uintptr(unsafe.Pointer(f)), uintptr(unsafe.Pointer(p)), 0, 1)
+}
+
+func startHidden() bool {
+	for _, a := range os.Args[1:] {
+		if a == "-tray" {
+			return true
+		}
+	}
+	return false
+}
+
+// автозапуск: задача планировщика с повышенными правами, чтобы Windows не блокировала запуск от администратора
+func autostartSet(on bool) error {
+	run := func(args string) error {
+		c := exec.Command("schtasks")
+		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: "schtasks " + args}
+		if out, err := c.CombinedOutput(); err != nil {
+			return errors.New(strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+	if !on {
+		run(`/Delete /TN ZapretGUI /F`)
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	var esc strings.Builder
+	xml.EscapeText(&esc, []byte(exe))
+	x := `<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers><Principals><Principal id="A"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Enabled>true</Enabled></Settings><Actions Context="A"><Exec><Command>` + esc.String() + `</Command><Arguments>-tray</Arguments></Exec></Actions></Task>`
+	u := utf16.Encode([]rune(x))
+	b := []byte{0xff, 0xfe}
+	for _, c := range u {
+		b = append(b, byte(c), byte(c>>8))
+	}
+	f := filepath.Join(os.TempDir(), "zapretgui-task.xml")
+	if err := os.WriteFile(f, b, 0600); err != nil {
+		return err
+	}
+	defer os.Remove(f)
+	return run(`/Create /TN ZapretGUI /XML "` + f + `" /F`)
 }
 
 func shellOpen(file, params string) error {
@@ -226,4 +279,30 @@ func winDo(a string) {
 		u32.NewProc("ReleaseCapture").Call()
 		u32.NewProc("SendMessageW").Call(hwnd, 0xA1, 2, 0)
 	}
+}
+
+func singleInstance() bool {
+	n, _ := syscall.UTF16PtrFromString("Local\\ZapretGUI.single")
+	k32 := syscall.NewLazyDLL("kernel32.dll")
+	wait := len(os.Args) > 1 && os.Args[1] == "-updated"
+	for i := 0; ; i++ {
+		h, _, e := k32.NewProc("CreateMutexW").Call(0, 0, uintptr(unsafe.Pointer(n)))
+		if h == 0 || e != syscall.Errno(183) {
+			return true
+		}
+		k32.NewProc("CloseHandle").Call(h)
+		if !wait || i >= 40 {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t, _ := syscall.UTF16PtrFromString("Zapret")
+	if w, _, _ := u32.NewProc("FindWindowW").Call(0, uintptr(unsafe.Pointer(t))); w != 0 {
+		u32.NewProc("ShowWindow").Call(w, 5)
+		if ic, _, _ := u32.NewProc("IsIconic").Call(w); ic != 0 {
+			u32.NewProc("ShowWindow").Call(w, 9)
+		}
+		u32.NewProc("SetForegroundWindow").Call(w)
+	}
+	return false
 }
