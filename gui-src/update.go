@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,7 +18,7 @@ import (
 )
 
 const (
-	appVersion = "2.1.4"
+	appVersion = "2.1.5"
 	updAPI     = "https://api.github.com/repos/Vitobeyondly/Zapret2-GUI/releases?per_page=5"
 	updPrefix  = "https://github.com/Vitobeyondly/Zapret2-GUI/"
 	updExe     = "ZapretGUI.exe"
@@ -139,6 +140,61 @@ func exeFrom(data []byte) ([]byte, error) {
 	return nil, errors.New("в архиве нет " + updExe)
 }
 
+// updFiles распаковывает из zip все файлы пакета рядом с программой, кроме самого exe.
+// Пользовательское не трогаем: gui-state.json, utils/*.enabled; lists/ — только новые файлы.
+func updFiles(data []byte, dir string) (n int, err error) {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return 0, nil // не zip — обновляется один exe
+	}
+	pre, found := "", false
+	for _, f := range z.File {
+		if i := strings.LastIndex(f.Name, "/"); strings.EqualFold(f.Name[i+1:], updExe) {
+			pre, found = f.Name[:i+1], true
+			break
+		}
+	}
+	if !found {
+		return 0, nil
+	}
+	for _, f := range z.File {
+		rel := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), pre)
+		l := strings.ToLower(rel)
+		if f.FileInfo().IsDir() || rel == f.Name && pre != "" || rel == "" || strings.Contains(rel, "..") || strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") ||
+			l == strings.ToLower(updExe) || l == "gui-state.json" || strings.HasPrefix(l, "gui-src/") || strings.HasPrefix(l, "utils/") && strings.HasSuffix(l, ".enabled") || f.UncompressedSize64 > 200<<20 {
+			continue
+		}
+		dst := filepath.Join(dir, filepath.FromSlash(rel))
+		if _, e := os.Stat(dst); e == nil && strings.HasPrefix(l, "lists/") {
+			continue
+		}
+		rc, e := f.Open()
+		if e != nil {
+			continue
+		}
+		b, e := io.ReadAll(io.LimitReader(rc, 200<<20))
+		rc.Close()
+		if e != nil {
+			continue
+		}
+		os.MkdirAll(filepath.Dir(dst), 0755)
+		if e := os.WriteFile(dst+".new", b, 0644); e != nil {
+			continue
+		}
+		if os.Remove(dst) != nil {
+			os.Remove(dst + ".old")
+			os.Rename(dst, dst+".old") // файл занят (запущенный winws2, драйвер) — переименовать можно
+		}
+		if os.Rename(dst+".new", dst) != nil {
+			os.Remove(dst + ".new")
+			logf("Обновление: не удалось заменить %s", rel)
+			continue
+		}
+		n++
+	}
+	return n, nil
+}
+
 func updInstall() error {
 	r, err := updLatest()
 	if err != nil {
@@ -170,6 +226,9 @@ func updInstall() error {
 	self, err := os.Executable()
 	if err != nil {
 		return err
+	}
+	if n, _ := updFiles(data, filepath.Dir(self)); n > 0 {
+		logf("Обновление: заменено файлов пакета — %d", n)
 	}
 	if err := os.WriteFile(self+".new", b, 0755); err != nil {
 		return err

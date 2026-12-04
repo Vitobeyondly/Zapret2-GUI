@@ -102,7 +102,6 @@ func statePath() string { return filepath.Join(root, "gui-state.json") }
 
 type gstate struct {
 	Selected, Theme string
-	NoTray          bool
 	AutoRun         bool
 	TgPort          int
 	TgSecret        string
@@ -110,7 +109,7 @@ type gstate struct {
 	TgX             tgExtra
 }
 
-func trayEnabled() bool { return !readState().NoTray }
+func trayEnabled() bool { return true }
 
 func readState() gstate {
 	var s gstate
@@ -552,6 +551,12 @@ func main() {
 	}
 	if self, err := os.Executable(); err == nil {
 		os.Remove(self + ".old")
+		for _, g := range []string{"*.old", "*/*.old"} {
+			m, _ := filepath.Glob(filepath.Join(filepath.Dir(self), g))
+			for _, f := range m {
+				os.Remove(f)
+			}
+		}
 	}
 	if !test && !singleInstance() {
 		return
@@ -585,13 +590,6 @@ func main() {
 			}
 		}
 		return themeInfo(), nil
-	})
-	api("/api/tray", func(r req) (any, error) {
-		s := readState()
-		s.NoTray = r.Mode == "off"
-		writeState(s)
-		trayApply()
-		return nil, nil
 	})
 	api("/api/autorun", func(r req) (any, error) {
 		if err := autostartSet(r.Mode == "on"); err != nil {
@@ -641,7 +639,7 @@ func main() {
 			sel = l[0]
 		}
 		return map[string]any{"running": isRunning(), "service": sv, "serviceStrategy": ss, "strategies": l,
-			"selected": sel, "theme": themeInfo()["theme"], "themeMode": themeInfo()["mode"], "game": gameMode(), "ytws": ytWSMode(), "admin": isAdmin(), "tray": trayEnabled(), "autorun": readState().AutoRun, "notice": takeNotice(), "root": root, "pid": pidIf(), "ver": appVersion}, nil
+			"selected": sel, "theme": themeInfo()["theme"], "themeMode": themeInfo()["mode"], "game": gameMode(), "ytws": ytWSMode(), "admin": isAdmin(), "autorun": readState().AutoRun, "notice": takeNotice(), "root": root, "pid": pidIf(), "ver": appVersion}, nil
 	})
 	api("/api/start", func(r req) (any, error) { return nil, startStrategy(r.Name) })
 	api("/api/stop", func(req) (any, error) { killAll(); logf("Zapret остановлен"); return nil, nil })

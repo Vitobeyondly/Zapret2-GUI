@@ -77,3 +77,14 @@ func TestTgPayloadFrame(t *testing.T) {
 		t.Fatal(len(g))
 	}
 }
+
+func TestTgH2ProbeNoH2(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	addr := srv.Listener.Addr().String()
+	tgH2TLS = &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"h2"}}
+	tgH2Dial = func(ctx context.Context, n, _ string) (net.Conn, error) { return (&net.Dialer{}).DialContext(ctx, n, addr) }
+	if err := tgH2Probe("kws2.example.test"); err == nil {
+		t.Fatal("ожидалась ошибка: сервер без h2")
+	}
+}

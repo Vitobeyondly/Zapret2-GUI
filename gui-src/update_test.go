@@ -3,6 +3,8 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -47,5 +49,31 @@ func TestExeFrom(t *testing.T) {
 	}{{"a.zip", updPrefix + "a.zip"}, {"ZapretGUI.exe", updPrefix + "e"}, {"evil.exe", "https://x/ZapretGUI.exe"}}}
 	if updAsset(r) != updPrefix+"e" {
 		t.Fatal(updAsset(r))
+	}
+}
+
+func TestUpdFiles(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for n, c := range map[string]string{"Pkg/ZapretGUI.exe": "MZ", "Pkg/general.bat": "new", "Pkg/lua/x.lua": "lua", "Pkg/lists/a.txt": "new", "Pkg/lists/b.txt": "b",
+		"Pkg/utils/youtube_ws.enabled": "mode=x", "Pkg/gui-state.json": "{}", "Pkg/../evil.txt": "x", "other/z.txt": "z"} {
+		w, _ := zw.Create(n)
+		w.Write([]byte(c))
+	}
+	zw.Close()
+	d := t.TempDir()
+	os.MkdirAll(filepath.Join(d, "lists"), 0755)
+	os.MkdirAll(filepath.Join(d, "utils"), 0755)
+	os.WriteFile(filepath.Join(d, "general.bat"), []byte("old"), 0644)
+	os.WriteFile(filepath.Join(d, "lists", "a.txt"), []byte("mine"), 0644)
+	os.WriteFile(filepath.Join(d, "utils", "youtube_ws.enabled"), []byte("mode=ws-fake"), 0644)
+	n, err := updFiles(buf.Bytes(), d)
+	rd := func(p string) string { b, _ := os.ReadFile(filepath.Join(d, p)); return string(b) }
+	if err != nil || n != 3 || rd("general.bat") != "new" || rd("lua/x.lua") != "lua" || rd("lists/b.txt") != "b" ||
+		rd("lists/a.txt") != "mine" || rd("utils/youtube_ws.enabled") != "mode=ws-fake" || rd("gui-state.json") != "" || rd("z.txt") != "" {
+		t.Fatal(n, err)
+	}
+	if _, e := os.Stat(filepath.Join(filepath.Dir(d), "evil.txt")); e == nil {
+		t.Fatal("zip slip")
 	}
 }

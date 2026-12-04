@@ -33,20 +33,30 @@ func tgH2Client() *http.Client {
 	return tgH2Cl
 }
 
+// HEAD на /api Telegram не отвечает — годность домена проверяем только рукопожатием TLS с ALPN h2
 func tgH2Probe(host string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	rq, _ := http.NewRequestWithContext(ctx, "HEAD", "https://"+host+"/api", nil)
-	resp, err := tgH2Client().Do(rq)
+	dial := tgH2Dial
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	raw, err := dial(ctx, "tcp", host+":443")
 	if err != nil {
 		return err
 	}
-	resp.Body.Close()
-	if resp.ProtoMajor != 2 {
-		return errors.New("нет HTTP/2")
+	cfg := &tls.Config{NextProtos: []string{"h2"}}
+	if tgH2TLS != nil {
+		cfg = tgH2TLS.Clone()
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	cfg.ServerName = host
+	c := tls.Client(raw, cfg)
+	defer c.Close()
+	if err := c.HandshakeContext(ctx); err != nil {
+		return err
+	}
+	if c.ConnectionState().NegotiatedProtocol != "h2" {
+		return errors.New("нет HTTP/2")
 	}
 	return nil
 }
@@ -56,6 +66,11 @@ func (rt *tgRT) h2Host(dc int) string {
 	if len(doms) == 0 {
 		doms = tgDefaults()
 	}
+	dk := fmt.Sprintf("dc%d", dc)
+	if t, ok := tgH2Bad.Load(dk); ok && time.Now().Before(t.(time.Time)) {
+		return ""
+	}
+	tries := 0
 	for _, d := range doms {
 		h := fmt.Sprintf("kws%d.%s", dc, d)
 		if t, ok := tgH2Bad.Load(h); ok && time.Now().Before(t.(time.Time)) {
@@ -64,10 +79,14 @@ func (rt *tgRT) h2Host(dc int) string {
 		if err := tgH2Probe(h); err != nil {
 			rt.vlog("H2 %s: %v", h, err)
 			tgH2Bad.Store(h, time.Now().Add(30*time.Second))
+			if tries++; tries >= 3 { // иначе перебор всех доменов подвешивает медиа на минуты
+				break
+			}
 			continue
 		}
 		return h
 	}
+	tgH2Bad.Store(dk, time.Now().Add(60*time.Second))
 	return ""
 }
 
@@ -104,7 +123,7 @@ func tgFrame(b []byte, tag []byte) []byte {
 }
 
 func tgH2Post(ctx context.Context, host string, body []byte) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 65*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	rq, _ := http.NewRequestWithContext(ctx, "POST", "https://"+host+"/api", bytes.NewReader(body))
 	rq.Header.Set("Content-Type", "application/octet-stream")
@@ -131,7 +150,7 @@ func (rt *tgRT) bridgeH2(c net.Conn, host string, tag []byte, ci *tgCiphers) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var wmu sync.Mutex
-	sem := make(chan struct{}, 16)
+	sem := make(chan struct{}, 256) // пакеты без ответа (ack) держат слот до таймаута
 	fail := func(err error) {
 		rt.vlog("H2 %s: %v", host, err)
 		tgH2Bad.Store(host, time.Now().Add(30*time.Second))
@@ -157,7 +176,7 @@ func (rt *tgRT) bridgeH2(c net.Conn, host string, tag []byte, ci *tgCiphers) {
 					defer func() { <-sem }()
 					r, err := tgH2Post(ctx, host, body)
 					if err != nil {
-						if ctx.Err() == nil {
+						if ctx.Err() == nil && !errors.Is(err, context.DeadlineExceeded) {
 							fail(err)
 						}
 						return

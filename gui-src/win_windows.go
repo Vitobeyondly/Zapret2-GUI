@@ -3,15 +3,12 @@
 package main
 
 import (
-	"encoding/xml"
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf16"
 	"unsafe"
 )
 
@@ -60,20 +57,8 @@ func autostartSet(on bool) error {
 	if err != nil {
 		return err
 	}
-	var esc strings.Builder
-	xml.EscapeText(&esc, []byte(exe))
-	x := `<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers><Principals><Principal id="A"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Enabled>true</Enabled></Settings><Actions Context="A"><Exec><Command>` + esc.String() + `</Command><Arguments>-tray</Arguments></Exec></Actions></Task>`
-	u := utf16.Encode([]rune(x))
-	b := []byte{0xff, 0xfe}
-	for _, c := range u {
-		b = append(b, byte(c), byte(c>>8))
-	}
-	f := filepath.Join(os.TempDir(), "zapretgui-task.xml")
-	if err := os.WriteFile(f, b, 0600); err != nil {
-		return err
-	}
-	defer os.Remove(f)
-	return run(`/Create /TN ZapretGUI /XML "` + f + `" /F`)
+	// shortcut: без XML — задача по умолчанию не стартует на батарее; ради меньшего числа подозрительных действий для антивируса
+	return run(`/Create /TN ZapretGUI /TR "\"` + exe + `\" -tray" /SC ONLOGON /RL HIGHEST /F`)
 }
 
 func shellOpen(file, params string) error {

@@ -223,6 +223,9 @@ func tgSet(js string) error {
 	if c.Port < 1 || c.Port > 65535 {
 		return errors.New("порт должен быть от 1 до 65535")
 	}
+	if k := strings.ToLower(c.Key); len(k) == 34 && (k[:2] == "dd" || k[:2] == "ee") {
+		c.Key = k[2:] // секрет из ссылки приходит с префиксом
+	}
 	if b, err := hex.DecodeString(c.Key); err != nil || len(b) != 16 {
 		return errors.New("ключ: 32 hex-символа")
 	}
@@ -575,6 +578,7 @@ type tgRT struct {
 	mu     sync.Mutex
 	pool   map[string]*tgPool
 	closed bool
+	bad    sync.Map // host|ip -> time.Time: до этого момента не пробуем
 }
 
 func (rt *tgRT) vlog(f string, a ...any) {
@@ -637,8 +641,16 @@ func (rt *tgRT) fromPool(host, ip string) *wsConn {
 					return
 				}
 				p.mu.Unlock()
+				key := host + "|" + ip
+				if t, ok := rt.bad.Load(key); ok && time.Now().Before(t.(time.Time)) {
+					p.mu.Lock()
+					p.filling = false
+					p.mu.Unlock()
+					return
+				}
 				w, err := wsDial(host, ip, "/apiws", true)
 				if err != nil {
+					rt.bad.Store(key, time.Now().Add(60*time.Second))
 					p.mu.Lock()
 					p.filling = false
 					p.mu.Unlock()
@@ -680,8 +692,13 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 		if w != nil && w.send(relay) == nil {
 			return &tgLinkC{ws: w}
 		}
+		key := host + "|" + ip
+		if t, ok := rt.bad.Load(key); ok && time.Now().Before(t.(time.Time)) {
+			return nil
+		}
 		w, err := wsDial(host, ip, path, useTLS)
 		if err != nil {
+			rt.bad.Store(key, time.Now().Add(60*time.Second))
 			rt.vlog("DC%d %s: %v", dc, host, err)
 			tgFail("%s: %v", host, err)
 			return nil
@@ -710,6 +727,7 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 			return l, "CF Worker"
 		}
 	}
+	tries := 0
 	if rt.cfg.CF {
 		doms := rt.cf
 		if len(doms) == 0 {
@@ -720,6 +738,9 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 				if l := try(fmt.Sprintf(n, dc, d), "", "/apiws", !rt.cfg.NoTLS, false); l != nil {
 					return l, "CF-прокси"
 				}
+			}
+			if tries++; tries >= 3 { // иначе перебор 20 доменов подвешивает клиента на минуты
+				break
 			}
 		}
 	}
