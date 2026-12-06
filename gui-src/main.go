@@ -427,6 +427,15 @@ func installService(n string) error {
 	return nil
 }
 
+// остановка службы, winws2 и драйвера WinDivert — чтобы файлы пакета не были заняты при обновлении
+func stopAll() {
+	run("", "net", "stop", "zapret")
+	killAll()
+	for _, s := range []string{"WinDivert", "WinDivert14"} {
+		run("", "net", "stop", s)
+	}
+}
+
 func removeService() {
 	run("", "net", "stop", "zapret")
 	run("", "sc", "delete", "zapret")
@@ -550,13 +559,12 @@ func main() {
 		return
 	}
 	if self, err := os.Executable(); err == nil {
-		os.Remove(self + ".old")
-		for _, g := range []string{"*.old", "*/*.old"} {
-			m, _ := filepath.Glob(filepath.Join(filepath.Dir(self), g))
-			for _, f := range m {
-				os.Remove(f)
+		filepath.WalkDir(filepath.Dir(self), func(p string, d os.DirEntry, _ error) error {
+			if d != nil && !d.IsDir() && strings.HasSuffix(p, ".old") {
+				os.Remove(p)
 			}
-		}
+			return nil
+		})
 	}
 	if !test && !singleInstance() {
 		return

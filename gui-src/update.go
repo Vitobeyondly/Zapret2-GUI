@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	appVersion = "2.1.6"
+	appVersion = "2.1.7"
 	updAPI     = "https://api.github.com/repos/Vitobeyondly/Zapret2-GUI/releases?per_page=5"
 	updPrefix  = "https://github.com/Vitobeyondly/Zapret2-GUI/"
 	updExe     = "ZapretGUI.exe"
@@ -161,7 +161,7 @@ func updFiles(data []byte, dir string) (n int, err error) {
 		rel := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), pre)
 		l := strings.ToLower(rel)
 		if f.FileInfo().IsDir() || rel == f.Name && pre != "" || rel == "" || strings.Contains(rel, "..") || strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") ||
-			l == strings.ToLower(updExe) || l == "gui-state.json" || strings.HasPrefix(l, "gui-src/") || strings.HasPrefix(l, "utils/") && strings.HasSuffix(l, ".enabled") || f.UncompressedSize64 > 200<<20 {
+			l == strings.ToLower(updExe) || l == "gui-state.json" || strings.HasPrefix(l, "docs/") || l == "readme.md" || l == ".gitignore" || strings.HasPrefix(l, "utils/") && strings.HasSuffix(l, ".enabled") || f.UncompressedSize64 > 200<<20 {
 			continue
 		}
 		dst := filepath.Join(dir, filepath.FromSlash(rel))
@@ -227,6 +227,7 @@ func updInstall() error {
 	if err != nil {
 		return err
 	}
+	stopAll()
 	if n, _ := updFiles(data, filepath.Dir(self)); n > 0 {
 		logf("Обновление: заменено файлов пакета — %d", n)
 	}
