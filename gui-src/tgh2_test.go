@@ -83,8 +83,34 @@ func TestTgH2ProbeNoH2(t *testing.T) {
 	defer srv.Close()
 	addr := srv.Listener.Addr().String()
 	tgH2TLS = &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"h2"}}
-	tgH2Dial = func(ctx context.Context, n, _ string) (net.Conn, error) { return (&net.Dialer{}).DialContext(ctx, n, addr) }
+	tgH2Dial = func(ctx context.Context, n, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, n, addr)
+	}
 	if err := tgH2Probe("kws2.example.test"); err == nil {
 		t.Fatal("ожидалась ошибка: сервер без h2")
+	}
+}
+
+func TestTgH2HostCache(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+	addr, dials := srv.Listener.Addr().String(), 0
+	tgH2TLS = &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"h2"}}
+	tgH2Dial = func(ctx context.Context, n, _ string) (net.Conn, error) {
+		dials++
+		return (&net.Dialer{}).DialContext(ctx, n, addr)
+	}
+	tgH2Good.Delete("dc4")
+	tgH2Bad.Delete("dc4")
+	rt := &tgRT{cf: []string{"example.test"}}
+	for i := 0; i < 3; i++ {
+		if rt.h2Host(4) != "kws4.example.test" {
+			t.Fatal("домен не выбран")
+		}
+	}
+	if dials != 1 {
+		t.Fatal("проверок TLS:", dials)
 	}
 }

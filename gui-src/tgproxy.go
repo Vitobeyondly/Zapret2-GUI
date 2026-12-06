@@ -578,6 +578,13 @@ type tgRT struct {
 	bad    sync.Map // host|ip -> time.Time: до этого момента не пробуем
 }
 
+const tgCool = 15 * time.Second // кулдаун неудавшегося хоста; длиннее — один сбой отключает маршрут на минуту
+
+func (rt *tgRT) cool(host, ip string) bool {
+	t, ok := rt.bad.Load(host + "|" + ip)
+	return ok && time.Now().Before(t.(time.Time))
+}
+
 func (rt *tgRT) vlog(f string, a ...any) {
 	if rt.cfg.Verbose {
 		logf("TG: "+f, a...)
@@ -638,8 +645,7 @@ func (rt *tgRT) fromPool(host, ip string) *wsConn {
 					return
 				}
 				p.mu.Unlock()
-				key := host + "|" + ip
-				if t, ok := rt.bad.Load(key); ok && time.Now().Before(t.(time.Time)) {
+				if rt.cool(host, ip) {
 					p.mu.Lock()
 					p.filling = false
 					p.mu.Unlock()
@@ -647,7 +653,7 @@ func (rt *tgRT) fromPool(host, ip string) *wsConn {
 				}
 				w, err := wsDial(host, ip, "/apiws", true)
 				if err != nil {
-					rt.bad.Store(key, time.Now().Add(60*time.Second))
+					rt.bad.Store(key, time.Now().Add(tgCool))
 					p.mu.Lock()
 					p.filling = false
 					p.mu.Unlock()
@@ -689,13 +695,12 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 		if w != nil && w.send(relay) == nil {
 			return &tgLinkC{ws: w}
 		}
-		key := host + "|" + ip
-		if t, ok := rt.bad.Load(key); ok && time.Now().Before(t.(time.Time)) {
+		if rt.cool(host, ip) {
 			return nil
 		}
 		w, err := wsDial(host, ip, path, useTLS)
 		if err != nil {
-			rt.bad.Store(key, time.Now().Add(60*time.Second))
+			rt.bad.Store(host+"|"+ip, time.Now().Add(tgCool))
 			rt.vlog("DC%d %s: %v", dc, host, err)
 			tgFail("%s: %v", host, err)
 			return nil
@@ -731,13 +736,21 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 			doms = tgDefaults()
 		}
 		for _, d := range doms {
+			tried := false
 			for _, n := range names {
-				if l := try(fmt.Sprintf(n, dc, d), "", "/apiws", !rt.cfg.NoTLS, false); l != nil {
+				h := fmt.Sprintf(n, dc, d)
+				if rt.cool(h, "") {
+					continue // пропуск по кулдауну не тратит лимит из 3 попыток
+				}
+				tried = true
+				if l := try(h, "", "/apiws", !rt.cfg.NoTLS, false); l != nil {
 					return l, "CF-прокси"
 				}
 			}
-			if tries++; tries >= 3 { // иначе перебор 20 доменов подвешивает клиента на минуты
-				break
+			if tried {
+				if tries++; tries >= 3 { // иначе перебор 20 доменов подвешивает клиента на минуты
+					break
+				}
 			}
 		}
 	}

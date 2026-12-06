@@ -61,6 +61,13 @@ func tgH2Probe(host string) error {
 	return nil
 }
 
+type tgGood struct {
+	host  string
+	until time.Time
+}
+
+var tgH2Good sync.Map // "dcN" -> tgGood
+
 func (rt *tgRT) h2Host(dc int) string {
 	doms := rt.cf
 	if len(doms) == 0 {
@@ -69,6 +76,13 @@ func (rt *tgRT) h2Host(dc int) string {
 	dk := fmt.Sprintf("dc%d", dc)
 	if t, ok := tgH2Bad.Load(dk); ok && time.Now().Before(t.(time.Time)) {
 		return ""
+	}
+	if g, ok := tgH2Good.Load(dk); ok { // проверенный домен не проверяем заново на каждое медиа-соединение
+		if v := g.(tgGood); time.Now().Before(v.until) {
+			if t, bad := tgH2Bad.Load(v.host); !bad || !time.Now().Before(t.(time.Time)) {
+				return v.host
+			}
+		}
 	}
 	tries := 0
 	for _, d := range doms {
@@ -84,6 +98,7 @@ func (rt *tgRT) h2Host(dc int) string {
 			}
 			continue
 		}
+		tgH2Good.Store(dk, tgGood{h, time.Now().Add(60 * time.Second)})
 		return h
 	}
 	tgH2Bad.Store(dk, time.Now().Add(60*time.Second))

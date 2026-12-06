@@ -6,7 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"strings"
+	"path/filepath"
 	"syscall"
 	"time"
 	"unsafe"
@@ -39,27 +39,30 @@ func startHidden() bool {
 	return false
 }
 
-// автозапуск: запись в HKCU\\...\\Run (как в TG WS); приложение само запросит права администратора при входе
+// автозапуск: файл .vbs в папке «Автозагрузка» пользователя (без реестра и планировщика — на них реагирует Защитник);
+// приложение само запросит права администратора при входе
 func autostartSet(on bool) error {
-	run := func(prog, args string) error {
+	quiet := func(prog, args string) {
 		c := exec.Command(prog)
 		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: prog + " " + args}
-		if out, err := c.CombinedOutput(); err != nil {
-			return errors.New(strings.TrimSpace(string(out)))
-		}
-		return nil
+		c.Run()
 	}
-	const key = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-	run("schtasks", `/Delete /TN ZapretGUI /F`) // задача прежних версий
+	// следы прежних версий (запись Run и задача планировщика)
+	quiet("reg", `delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v ZapretGUI /f`)
+	quiet("schtasks", `/Delete /TN ZapretGUI /F`)
+	dir := filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\Startup`)
+	os.Remove(filepath.Join(dir, "ZapretGUI.cmd")) // вариант 2.1.9
+	f := filepath.Join(dir, "ZapretGUI.vbs")
 	if !on {
-		run("reg", `delete `+key+` /v ZapretGUI /f`)
+		os.Remove(f)
 		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return run("reg", `add `+key+` /v ZapretGUI /t REG_SZ /d "\"`+exe+`\" -tray" /f`)
+	// vbs запускает без окна консоли (0 = скрыто)
+	return os.WriteFile(f, []byte("CreateObject(\"WScript.Shell\").Run \"\"\"\" & \""+exe+"\" & \"\"\" -tray\", 0, False\r\n"), 0644)
 }
 
 func shellOpen(file, params string) error {
