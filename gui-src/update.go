@@ -3,11 +3,14 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,7 +21,7 @@ import (
 )
 
 const (
-	appVersion = "2.1.7"
+	appVersion = "2.1.8"
 	updAPI     = "https://api.github.com/repos/Vitobeyondly/Zapret2-GUI/releases?per_page=5"
 	updPrefix  = "https://github.com/Vitobeyondly/Zapret2-GUI/"
 	updExe     = "ZapretGUI.exe"
@@ -160,8 +163,7 @@ func updFiles(data []byte, dir string) (n int, err error) {
 	for _, f := range z.File {
 		rel := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), pre)
 		l := strings.ToLower(rel)
-		if f.FileInfo().IsDir() || rel == f.Name && pre != "" || rel == "" || strings.Contains(rel, "..") || strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") ||
-			l == strings.ToLower(updExe) || l == "gui-state.json" || strings.HasPrefix(l, "docs/") || l == "readme.md" || l == ".gitignore" || strings.HasPrefix(l, "utils/") && strings.HasSuffix(l, ".enabled") || f.UncompressedSize64 > 200<<20 {
+		if f.FileInfo().IsDir() || rel == f.Name && pre != "" || f.UncompressedSize64 > 200<<20 || updSkip(rel) {
 			continue
 		}
 		dst := filepath.Join(dir, filepath.FromSlash(rel))
@@ -177,22 +179,114 @@ func updFiles(data []byte, dir string) (n int, err error) {
 		if e != nil {
 			continue
 		}
-		os.MkdirAll(filepath.Dir(dst), 0755)
-		if e := os.WriteFile(dst+".new", b, 0644); e != nil {
-			continue
+		if updPut(dst, rel, b) {
+			n++
 		}
-		if os.Remove(dst) != nil {
-			os.Remove(dst + ".old")
-			os.Rename(dst, dst+".old") // файл занят (запущенный winws2, драйвер) — переименовать можно
-		}
-		if os.Rename(dst+".new", dst) != nil {
-			os.Remove(dst + ".new")
-			logf("Обновление: не удалось заменить %s", rel)
-			continue
-		}
-		n++
 	}
 	return n, nil
+}
+
+// updSkip — файлы, которые обновление не трогает (пользовательское, оформление репозитория, сам exe, небезопасные пути).
+func updSkip(rel string) bool {
+	l := strings.ToLower(rel)
+	return rel == "" || strings.Contains(rel, "..") || strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") ||
+		l == strings.ToLower(updExe) || l == "gui-state.json" || strings.HasPrefix(l, "docs/") || l == "readme.md" || l == ".gitignore" ||
+		strings.HasPrefix(l, "utils/") && strings.HasSuffix(l, ".enabled")
+}
+
+// updPut атомарно заменяет файл; занятый (запущенный winws2, драйвер) переименовывается в .old.
+func updPut(dst, rel string, b []byte) bool {
+	os.MkdirAll(filepath.Dir(dst), 0755)
+	if e := os.WriteFile(dst+".new", b, 0644); e != nil {
+		return false
+	}
+	if os.Remove(dst) != nil {
+		os.Remove(dst + ".old")
+		os.Rename(dst, dst+".old")
+	}
+	if os.Rename(dst+".new", dst) != nil {
+		os.Remove(dst + ".new")
+		logf("Обновление: не удалось заменить %s", rel)
+		return false
+	}
+	return true
+}
+
+// updMan: base — адрес файлов, files — путь → git-хеш блоба (SHA-1 "blob <size>\\0<данные>"), как в дереве репозитория.
+type updMan struct {
+	Base  string
+	Files map[string]string
+}
+
+var (
+	updRaw     = "https://raw.githubusercontent.com/Vitobeyondly/Zapret2-GUI/"
+	updTreeAPI = "https://api.github.com/repos/Vitobeyondly/Zapret2-GUI/git/trees/HEAD?recursive=1"
+)
+
+func gitSum(b []byte) string {
+	h := sha1.New()
+	fmt.Fprintf(h, "blob %d\x00", len(b))
+	h.Write(b)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// updTree берёт список файлов и хеши прямо из репозитория (ветка по умолчанию) — отдельный файл в релизе не нужен.
+func updTree() (m updMan, ok bool) {
+	rq, _ := http.NewRequest("GET", updTreeAPI, nil)
+	rq.Header.Set("User-Agent", "ZapretGUI")
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(rq)
+	if err != nil {
+		return m, false
+	}
+	defer resp.Body.Close()
+	var t struct {
+		Truncated bool
+		Tree      []struct{ Path, Type, Sha string }
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if resp.StatusCode != 200 || json.Unmarshal(b, &t) != nil || t.Truncated {
+		return m, false
+	}
+	m = updMan{Base: updRaw + "HEAD/", Files: map[string]string{}}
+	for _, e := range t.Tree {
+		if e.Type == "blob" && !strings.HasPrefix(e.Path, "gui-src/") {
+			m.Files[e.Path] = e.Sha
+		}
+	}
+	return m, true
+}
+
+func updFilesM(m updMan, dir string) (n int) {
+	if !strings.HasPrefix(m.Base, updRaw) || !strings.HasSuffix(m.Base, "/") {
+		return 0
+	}
+	cl := &http.Client{Timeout: 2 * time.Minute}
+	for rel, sum := range m.Files {
+		rel = strings.ReplaceAll(rel, "\\", "/")
+		if updSkip(rel) {
+			continue
+		}
+		dst := filepath.Join(dir, filepath.FromSlash(rel))
+		if old, e := os.ReadFile(dst); e == nil {
+			if strings.HasPrefix(strings.ToLower(rel), "lists/") || gitSum(old) == strings.ToLower(sum) {
+				continue // списки — только новые файлы; совпавший хеш — файл актуален
+			}
+		}
+		resp, e := cl.Get(m.Base + (&url.URL{Path: rel}).EscapedPath())
+		if e != nil {
+			continue
+		}
+		b, e := io.ReadAll(io.LimitReader(resp.Body, 200<<20))
+		resp.Body.Close()
+		if e != nil || resp.StatusCode != 200 || gitSum(b) != strings.ToLower(sum) {
+			logf("Обновление: %s не прошёл проверку, пропущен", rel)
+			continue
+		}
+		if updPut(dst, rel, b) {
+			n++
+		}
+	}
+	return n
 }
 
 func updInstall() error {
@@ -228,7 +322,11 @@ func updInstall() error {
 		return err
 	}
 	stopAll()
-	if n, _ := updFiles(data, filepath.Dir(self)); n > 0 {
+	n, _ := updFiles(data, filepath.Dir(self))
+	if m, ok := updTree(); ok && n == 0 {
+		n = updFilesM(m, filepath.Dir(self))
+	}
+	if n > 0 {
 		logf("Обновление: заменено файлов пакета — %d", n)
 	}
 	if err := os.WriteFile(self+".new", b, 0755); err != nil {

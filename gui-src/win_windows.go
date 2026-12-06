@@ -39,26 +39,27 @@ func startHidden() bool {
 	return false
 }
 
-// автозапуск: задача планировщика с повышенными правами, чтобы Windows не блокировала запуск от администратора
+// автозапуск: запись в HKCU\\...\\Run (как в TG WS); приложение само запросит права администратора при входе
 func autostartSet(on bool) error {
-	run := func(args string) error {
-		c := exec.Command("schtasks")
-		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: "schtasks " + args}
+	run := func(prog, args string) error {
+		c := exec.Command(prog)
+		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: prog + " " + args}
 		if out, err := c.CombinedOutput(); err != nil {
 			return errors.New(strings.TrimSpace(string(out)))
 		}
 		return nil
 	}
+	const key = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+	run("schtasks", `/Delete /TN ZapretGUI /F`) // задача прежних версий
 	if !on {
-		run(`/Delete /TN ZapretGUI /F`)
+		run("reg", `delete `+key+` /v ZapretGUI /f`)
 		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	// shortcut: без XML — задача по умолчанию не стартует на батарее; ради меньшего числа подозрительных действий для антивируса
-	return run(`/Create /TN ZapretGUI /TR "\"` + exe + `\" -tray" /SC ONLOGON /DELAY 0000:10 /RL HIGHEST /F`)
+	return run("reg", `add `+key+` /v ZapretGUI /t REG_SZ /d "\"`+exe+`\" -tray" /f`)
 }
 
 func shellOpen(file, params string) error {

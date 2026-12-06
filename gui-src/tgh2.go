@@ -143,6 +143,9 @@ func tgH2Post(ctx context.Context, host string, body []byte) ([]byte, error) {
 	if len(b) < 4 || len(b)%4 != 0 {
 		return nil, errors.New("ответ не выровнен")
 	}
+	if len(b) == 4 && b[2] == 0xff && b[3] == 0xff { // код ошибки транспорта (-404, -429): клиент показал бы «некорректные настройки прокси»
+		return nil, fmt.Errorf("ошибка транспорта %d", int32(binary.LittleEndian.Uint32(b)))
+	}
 	return b, nil
 }
 
