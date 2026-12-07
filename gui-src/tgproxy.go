@@ -286,8 +286,12 @@ func tgStart() error {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
-				rt.closePool()
-				return
+				if errors.Is(err, net.ErrClosed) {
+					rt.closePool()
+					return
+				}
+				time.Sleep(100 * time.Millisecond) // временная ошибка приёма не должна глушить прокси при открытом сокете
+				continue
 			}
 			tg.mu.Lock()
 			if tg.ln != ln {
@@ -766,6 +770,14 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 	return &tgLinkC{tc: tc}, "TCP"
 }
 
+// tgIsErr: пакет DC из одного 4-байтного отрицательного кода (-404, -429...) в обёртке abridged/intermediate.
+func tgIsErr(p []byte, t byte) bool {
+	if t == 0xef {
+		return len(p) == 5 && p[0] == 1 && p[3] == 0xff && p[4] == 0xff
+	}
+	return len(p) == 8 && p[0] == 4 && p[1] == 0 && p[2] == 0 && p[3] == 0 && p[6] == 0xff && p[7] == 0xff
+}
+
 func (rt *tgRT) handle(c net.Conn) {
 	h := make([]byte, 64)
 	c.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -776,11 +788,16 @@ func (rt *tgRT) handle(c net.Conn) {
 	tag, idx, ci, ok := tgParse(h, rt.secret)
 	if !ok {
 		tgFail("клиент с неверным ключом")
+		c.SetReadDeadline(time.Now().Add(5 * time.Second)) // как в TG WS: не обрываем сразу, чтобы не выдавать себя
+		io.Copy(io.Discard, io.LimitReader(c, 1<<16))
 		return
 	}
 	dc := int(idx)
 	if dc < 0 {
 		dc = -dc
+	}
+	if dc >= 10000 { // тестовые DC (10001…) — как в TG WS, приводим к настоящему номеру
+		dc %= 10000
 	}
 	if dc == 203 {
 		dc = 2
@@ -796,7 +813,11 @@ func (rt *tgRT) handle(c net.Conn) {
 			return
 		}
 	}
-	relay := tgRelay(tag, idx, &ci)
+	nidx := int16(dc) // в инициализацию для DC уходит нормализованный номер (203, 10002 → 2), как в TG WS
+	if idx < 0 {
+		nidx = -nidx
+	}
+	relay := tgRelay(tag, nidx, &ci)
 	l, via := rt.connect(dc, idx < 0, relay)
 	if l == nil {
 		return
@@ -855,6 +876,10 @@ func (rt *tgRT) handle(c net.Conn) {
 				p = append([]byte{}, buf[:n]...)
 			}
 			ci.tgDec.XORKeyStream(p, p)
+			if tgIsErr(p, tag[0]) { // код -404/-429: клиент показал бы «некорректные настройки прокси»
+				rt.vlog("DC%d вернул ошибку транспорта", dc)
+				return
+			}
 			ci.cltEnc.XORKeyStream(p, p)
 			if _, err := c.Write(p); err != nil {
 				return

@@ -177,3 +177,12 @@ func TestWSAlive(t *testing.T) {
 		t.Fatal("закрытое соединение признано живым")
 	}
 }
+
+func TestTgIsErr(t *testing.T) {
+	if !tgIsErr([]byte{1, 0x6c, 0xfe, 0xff, 0xff}, 0xef) || !tgIsErr([]byte{4, 0, 0, 0, 0x53, 0xfe, 0xff, 0xff}, 0xdd) {
+		t.Fatal("код ошибки не распознан")
+	}
+	if tgIsErr([]byte{1, 2, 3, 4, 5}, 0xef) || tgIsErr([]byte{4, 0, 0, 0, 1, 2, 3, 4}, 0xdd) {
+		t.Fatal("обычный пакет принят за ошибку")
+	}
+}

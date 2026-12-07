@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	appVersion = "2.1.9"
+	appVersion = "2.1.10"
 	updAPI     = "https://api.github.com/repos/Vitobeyondly/Zapret2-GUI/releases?per_page=5"
 	updPrefix  = "https://github.com/Vitobeyondly/Zapret2-GUI/"
 	updExe     = "ZapretGUI.exe"
