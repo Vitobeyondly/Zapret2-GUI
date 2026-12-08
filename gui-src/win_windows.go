@@ -181,7 +181,7 @@ func trayShowWindow() {
 func trayMenu() {
 	m, _, _ := u32.NewProc("CreatePopupMenu").Call()
 	tc := tgGet()
-	for i, s := range []string{"Показать", "Остановить обход", "", "Открыть в Telegram (" + net.JoinHostPort(tc.Host, strconv.Itoa(tc.Port)) + ")", "Скопировать ссылку", "Перезапустить прокси", "", "Выход"} {
+	for i, s := range []string{"Показать", "Остановить обход", "", "Открыть в Telegram (" + net.JoinHostPort(tgLinkHost(tc.Host), strconv.Itoa(tc.Port)) + ")", "Скопировать ссылку", "Перезапустить прокси", "", "Выход"} {
 		if s == "" {
 			u32.NewProc("AppendMenuW").Call(m, 0x800, 0, 0)
 			continue

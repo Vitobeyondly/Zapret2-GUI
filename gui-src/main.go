@@ -316,7 +316,9 @@ func pidIf() string {
 	return ""
 }
 
-func startStrategy(n string) error {
+func startStrategy(n string) error { return startStrategy2(n, true) }
+
+func startStrategy2(n string, retry bool) error {
 	if !validStrategy(n) {
 		return errors.New("стратегия не найдена")
 	}
@@ -344,6 +346,13 @@ func startStrategy(n string) error {
 		t := strings.TrimSpace(out.String())
 		if len(t) > 400 {
 			t = t[len(t)-400:]
+		}
+		if retry && strings.Contains(t, "referenced by other objects") { // драйвер WinDivert ещё занят прежним процессом
+			killAll()
+			run("", "net", "stop", "WinDivert")
+			run("", "net", "stop", "WinDivert14")
+			time.Sleep(time.Second)
+			return startStrategy2(n, false)
 		}
 		return errors.New("winws2 завершился сразу: " + t)
 	case <-time.After(900 * time.Millisecond):

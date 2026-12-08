@@ -193,3 +193,9 @@ func TestTgDCMap203(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestTgLinkHost(t *testing.T) {
+	if tgLinkHost("10.1.2.3") != "10.1.2.3" || net.ParseIP(tgLinkHost("0.0.0.0")) == nil {
+		t.Fatal("tgLinkHost")
+	}
+}

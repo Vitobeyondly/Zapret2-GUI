@@ -249,12 +249,22 @@ func tgSet(js string) error {
 	return nil
 }
 
-func tgLink(c tgCfg) string {
-	h := c.Host
-	if h == "0.0.0.0" || h == "::" {
-		h = "127.0.0.1"
+// tgLinkHost: при 0.0.0.0 в ссылке — адрес устройства в сети, как get_link_host в TG WS (UDP-connect пакетов не шлёт).
+func tgLinkHost(h string) string {
+	if h != "0.0.0.0" && h != "::" {
+		return h
 	}
-	return fmt.Sprintf("tg://proxy?server=%s&port=%d&secret=dd%s", h, c.Port, c.Key)
+	if c, err := net.Dial("udp4", "8.8.8.8:80"); err == nil {
+		defer c.Close()
+		if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+			return a.IP.String()
+		}
+	}
+	return "127.0.0.1"
+}
+
+func tgLink(c tgCfg) string {
+	return fmt.Sprintf("tg://proxy?server=%s&port=%d&secret=dd%s", tgLinkHost(c.Host), c.Port, c.Key)
 }
 
 func tgRunning() bool { tg.mu.Lock(); defer tg.mu.Unlock(); return tg.ln != nil }
@@ -892,7 +902,11 @@ func (rt *tgRT) handle(c net.Conn) {
 			}
 			ci.tgDec.XORKeyStream(p, p)
 			if tgIsErr(p, tag[0]) { // код -404/-429: клиент показал бы «некорректные настройки прокси»
-				rt.vlog("DC%d вернул ошибку транспорта", dc)
+				o := 4
+				if tag[0] == 0xef {
+					o = 1
+				}
+				rt.vlog("DC%d вернул ошибку транспорта %d", dc, int32(binary.LittleEndian.Uint32(p[o:])))
 				return
 			}
 			ci.cltEnc.XORKeyStream(p, p)
