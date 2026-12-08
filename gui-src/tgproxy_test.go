@@ -186,3 +186,10 @@ func TestTgIsErr(t *testing.T) {
 		t.Fatal("обычный пакет принят за ошибку")
 	}
 }
+
+func TestTgDCMap203(t *testing.T) {
+	m, err := tgDCMap("203:91.105.192.100\n2:1.2.3.4")
+	if err != nil || m[203] != "91.105.192.100" || m[2] != "1.2.3.4" {
+		t.Fatal(m, err)
+	}
+}

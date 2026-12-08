@@ -4,9 +4,11 @@ package main
 
 import (
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 	"unsafe"
@@ -178,7 +180,12 @@ func trayShowWindow() {
 
 func trayMenu() {
 	m, _, _ := u32.NewProc("CreatePopupMenu").Call()
-	for i, s := range []string{"Показать", "Остановить обход", "Выход"} {
+	tc := tgGet()
+	for i, s := range []string{"Показать", "Остановить обход", "", "Открыть в Telegram (" + net.JoinHostPort(tc.Host, strconv.Itoa(tc.Port)) + ")", "Скопировать ссылку", "Перезапустить прокси", "", "Выход"} {
+		if s == "" {
+			u32.NewProc("AppendMenuW").Call(m, 0x800, 0, 0)
+			continue
+		}
 		t, _ := syscall.UTF16PtrFromString(s)
 		u32.NewProc("AppendMenuW").Call(m, 0, uintptr(i+1), uintptr(unsafe.Pointer(t)))
 	}
@@ -193,10 +200,46 @@ func trayMenu() {
 		trayShowWindow()
 	case 2:
 		go killAll()
-	case 3:
+	case 4:
+		go shellOpen(tgLink(tgGet()), "")
+	case 5:
+		clipText(tgLink(tgGet()))
+	case 6:
+		go func() {
+			tgStop()
+			if err := tgStart(); err != nil {
+				logf("Перезапуск прокси: %v", err)
+			}
+		}()
+	case 8:
 		quitting = true
 		u32.NewProc("PostMessageW").Call(hwnd, 0x10, 0, 0)
 	}
+}
+
+// clipText кладёт строку в буфер обмена (CF_UNICODETEXT).
+func clipText(s string) {
+	u, err := syscall.UTF16FromString(s)
+	if err != nil {
+		return
+	}
+	k := syscall.NewLazyDLL("kernel32.dll")
+	if r, _, _ := u32.NewProc("OpenClipboard").Call(hwnd); r == 0 {
+		return
+	}
+	defer u32.NewProc("CloseClipboard").Call()
+	u32.NewProc("EmptyClipboard").Call()
+	h, _, _ := k.NewProc("GlobalAlloc").Call(0x2, uintptr(len(u)*2)) // GMEM_MOVEABLE
+	if h == 0 {
+		return
+	}
+	p, _, _ := k.NewProc("GlobalLock").Call(h)
+	if p == 0 {
+		return
+	}
+	copy(unsafe.Slice((*uint16)(*(*unsafe.Pointer)(unsafe.Pointer(&p))), len(u)), u)
+	k.NewProc("GlobalUnlock").Call(h)
+	u32.NewProc("SetClipboardData").Call(13, h)
 }
 
 func trayRemove() {

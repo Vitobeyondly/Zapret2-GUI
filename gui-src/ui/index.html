@@ -54,7 +54,7 @@ select,input,textarea{background:var(--in);border:1px solid var(--line);color:va
 select:focus,input:focus,textarea:focus{border-color:var(--acc)}select{min-width:260px;flex:1}
 button.b{all:unset;cursor:pointer;padding:10px 18px;border-radius:10px;font-weight:600;background:var(--btn);transition:.15s;text-align:center}
 button.b:hover{background:var(--btn2);transform:translateY(-1px)}button.b:active{transform:none}button.b:disabled{opacity:.5;pointer-events:none}
-.pri{background:linear-gradient(135deg,var(--acc),var(--acc3))!important;box-shadow:0 6px 20px var(--glow)}.pri:hover{filter:brightness(1.12)}
+.pri{background:linear-gradient(135deg,var(--acc),var(--acc3))!important;box-shadow:0 6px 20px var(--glow)}.pri:hover{filter:brightness(1.12)}.pri.dirty{background:linear-gradient(135deg,#f0a63a,#e0732b)!important;box-shadow:0 6px 20px #f0a63a66}
 .dng{background:#3a1f2b!important;color:#ff8da0}.dng:hover{background:#52283a!important}
 .seg{display:flex;background:var(--in);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{all:unset;cursor:pointer;padding:7px 14px;border-radius:8px;color:var(--mut);font-size:13px}.seg button.on{background:var(--seg);color:var(--tx)}
@@ -67,7 +67,7 @@ button.b:hover{background:var(--btn2);transform:translateY(-1px)}button.b:active
 pre{background:#0a0c14;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;max-height:340px;overflow:auto;font:12.5px/1.5 Consolas,monospace;color:#c9d1ee;white-space:pre-wrap;user-select:text}
 textarea{width:100%;min-height:70px;resize:vertical}body.idle #fx{display:none}body.idle #cn i,body.idle #cn b{animation-play-state:paused!important}body.idle *{transition:none!important}.fi{background:var(--btn);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:13px Consolas,monospace;outline:0}.fi:focus{border-color:var(--acc)}#tg .row label{margin:0;display:flex;align-items:center;gap:6px}#tg input[type=checkbox]{accent-color:var(--acc)}label{color:var(--mut);font-size:12px;display:block;margin:10px 0 6px}
 .hint{margin:10px 0 0;font-size:12px}
-#toast{position:fixed;right:24px;bottom:24px;padding:12px 18px;border-radius:12px;background:#1d2236;border:1px solid var(--line);transform:translateY(80px);opacity:0;transition:.25s;max-width:420px}
+#toast{z-index:90;position:fixed;right:24px;bottom:24px;padding:12px 18px;border-radius:12px;background:#1d2236;border:1px solid var(--line);transform:translateY(80px);opacity:0;transition:.25s;max-width:420px}
 #toast.s{transform:none;opacity:1}#toast.e{border-color:var(--bad);color:#ff9aa9}#toast.k{border-color:var(--ok)}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--seg);border-radius:9px}
 
@@ -113,7 +113,7 @@ aside{overflow-y:auto;min-height:0}.foot{margin-top:auto;flex:none}@media(max-he
 textarea{scrollbar-width:thin;scrollbar-color:var(--acc) transparent}textarea::-webkit-scrollbar{width:8px;height:8px;display:block}textarea::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 55%,transparent);border-radius:8px}
 </style></head><body>
 <div id="fx"></div><div id="cn"></div><div id="dg"></div><div class="rz" data-r="0" onmousedown="win('rs0')"></div><div class="rz" data-r="1" onmousedown="win('rs1')"></div><div class="rz" data-r="2" onmousedown="win('rs2')"></div><div class="rz" data-r="3" onmousedown="win('rs3')"></div><div class="rz" data-r="4" onmousedown="win('rs4')"></div><div class="rz" data-r="5" onmousedown="win('rs5')"></div><div class="rz" data-r="6" onmousedown="win('rs6')"></div><div class="rz" data-r="7" onmousedown="win('rs7')"></div><div id="top"><button class="chip" id="cadm" title="Права администратора"><i></i>Админ</button><button class="chip" id="cauto" title="Автозапуск = служба Windows: клик — установить со стратегией / удалить" onclick="autoStart()"><i></i>Автозапуск</button><button class="chip" title="Завершить все процессы winws2" onclick="post('kill',{},'Процессы winws2 завершены')">🧹 Очистить</button></div><div id="tb"><button onclick="win('min')">&#8211;</button><button onclick="win('max')">&#9633;</button><button class="x" onclick="win('close')">&#10005;</button></div><div class="wrap"><aside>
-<div class="logo"><img id="logo" src="/themes/default.gif" alt="">Zapret<span class="ver" id="ver" title="Проверить обновления" style="cursor:pointer" onclick="updCheck(true)">v2.1.10</span></div>
+<div class="logo"><img id="logo" src="/themes/default.gif" alt="">Zapret<span class="ver" id="ver" title="Проверить обновления" style="cursor:pointer" onclick="updCheck(true)">v2.2.0</span></div>
 <nav>
 <button class="on" data-p="home">🏠 Главная</button>
 <button data-p="dns">🌐 DNS и Hosts</button>
@@ -178,7 +178,7 @@ textarea{scrollbar-width:thin;scrollbar-color:var(--acc) transparent}textarea::-
 <button class="b" onclick="navigator.clipboard.writeText($('tgl').value).then(()=>toast('Ссылка скопирована'))">Копировать</button>
 <button class="b pri" onclick="post('tg/open',{},'Открываю Telegram')">Добавить в Telegram</button></div></div>
 <div class="card"><h3>Сеть</h3><div class="row"><label>IP-адрес</label><input id="tgh" class="fi" style="width:150px"><label>Порт</label><input id="tgp" type="number" min="1" max="65535" class="fi" style="width:100px">
-<label>Ключ</label><input id="tgk" maxlength="32" class="fi" style="flex:1;min-width:250px"><button class="b" onclick="post('tg/secret',{},'Ключ обновлён').then(loadTg)">↻</button></div>
+<label>Ключ</label><input id="tgk" maxlength="32" class="fi" style="flex:1;min-width:250px"><button class="b" onclick="post('tg/secret',{},'Ключ обновлён').then(async()=>{try{$('tgk').value=(await api('tg/state')).cfg.key}catch(e){}loadTg()})">↻</button></div>
 <div class="sub" style="margin:8px 0 0;font-size:12px">0.0.0.0 открывает прокси для устройств локальной сети</div></div>
 <div class="card"><h3>Датацентры Telegram (DC → IP)</h3><div class="sub" style="margin:0 0 8px;font-size:12px">по одному правилу на строку, формат: номер:IP</div><textarea id="tgd" rows="3" class="fi" style="width:100%"></textarea></div>
 <div class="card"><h3>Cloudflare Proxy<button class="b" style="padding:4px 12px" onclick="tgTest('cf')">Тест</button></h3><div class="row"><label><input type="checkbox" id="tgcf"> Включить CF-прокси</label></div>
@@ -188,11 +188,11 @@ textarea{scrollbar-width:thin;scrollbar-color:var(--acc) transparent}textarea::-
 <div class="card"><h3>Производительность и логи</h3><div class="row"><label><input type="checkbox" id="tgv"> Подробное логирование (в «Журнал»)</label></div>
 <div class="row" style="margin-top:8px"><label><input type="checkbox" id="tgn"> Выключить TLS для CF-прокси и CF Worker</label></div>
 <div class="row" style="margin-top:10px"><label>Буфер, КБ (по умолчанию 256)</label><input id="tgb2" type="number" class="fi" style="width:90px"><label>Пул WebSocket-сессий (по умолчанию 4)</label><input id="tgpl" type="number" class="fi" style="width:70px"></div></div>
-<div class="card"><div class="row"><div class="seg" id="tga"><button data-m="off">Запуск вручную</button><button data-m="on">Запускать с программой</button></div><div class="sp" style="flex:1"></div><button class="b pri" onclick="tgSave()">Сохранить</button></div></div></section>
+<div class="card"><div class="row"><div class="seg" id="tga"><button data-m="off">Запуск вручную</button><button data-m="on">Запускать с программой</button></div><div class="sp" style="flex:1"></div><button class="b pri" id="tgsv" onclick="tgSave()">Сохранить</button></div></div></section>
 <section class="page" id="lists"><h1>Списки</h1><p class="sub">Списки (применяются при следующем запуске)</p>
 <div class="card"><div class="seg" id="lsel" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:2px"><button data-k="main" class="on">Основной</button><button data-k="google">Google</button><button data-k="mexclude">Исключения</button><button data-k="mipset">IP-исключения</button><button data-k="mall">IP-все</button></div>
-<textarea id="ltxt" class="ta" style="width:100%"></textarea><div class="row" style="margin-top:12px"><button class="b pri" onclick="saveList()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку · изменения применяются после перезапуска обхода</span></div></div><div class="card"><h3>Пользовательские списки</h3><div class="seg" id="usel" style="margin-bottom:12px;display:inline-flex"><button data-k="general" class="on">Свои домены</button><button data-k="exclude">Исключения доменов</button><button data-k="ipset">Исключения IP</button></div>
-<textarea id="utxt" class="ta" style="width:100%;min-height:140px"></textarea><div class="row" style="margin-top:12px"><button class="b pri" onclick="saveU()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку</span></div></div></section>
+<textarea id="ltxt" class="ta" style="width:100%"></textarea><div class="row" style="margin-top:12px"><button class="b pri" id="lsv" onclick="saveList()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку · изменения применяются после перезапуска обхода</span></div></div><div class="card"><h3>Пользовательские списки</h3><div class="seg" id="usel" style="margin-bottom:12px;display:inline-flex"><button data-k="general" class="on">Свои домены</button><button data-k="exclude">Исключения доменов</button><button data-k="ipset">Исключения IP</button></div>
+<textarea id="utxt" class="ta" style="width:100%;min-height:140px"></textarea><div class="row" style="margin-top:12px"><button class="b pri" id="usv" onclick="saveU()">Сохранить</button><span class="sub" style="margin:0;font-size:12px">один домен или IP на строку</span></div></div></section>
 <section class="page" id="log"><h1>Журнал</h1><p class="sub">События программы</p><div class="card"><h3>Окно</h3><div class="row"><span>Запускать вместе с Windows (в трее)</span><div class="sp" style="flex:1"></div><div class="seg" id="aus"><button data-m="on">Вкл</button><button data-m="off">Выкл</button></div></div></div><div class="card"><pre id="logbox"></pre></div></section>
 </main></div><div id="toast"></div>
 <script>
@@ -226,15 +226,15 @@ function chips(){const a=$('cadm');a.className='chip '+(S.admin?'ok':'bad');a.la
 $('cauto').className='chip '+(S.service!='none'?'ok':'');
 const set=(id,t,ok)=>{const e=$(id);e.textContent=t;e.className=ok?'ok':''};
 set('sbp',S.running?'Работает':'Выкл',S.running);set('sbs',S.service=='none'?'Нет':S.service=='running'?'Активна':'Остановлена',S.service=='running');set('sbg',{disabled:'Выкл',all:'TCP+UDP',tcp:'TCP',udp:'UDP'}[S.game]||'Выкл',S.game&&S.game!='disabled')}
-let TG={},tgAuto=false,tgDirty=false;async function loadTg(){try{TG=await api('tg/state')}catch(e){return}
+let TG={},tgAuto=false,tgDirty=false;const mark=(id,v)=>$(id).classList.toggle('dirty',!!v),tgMark=v=>{tgDirty=!!v;mark('tgsv',v)};async function loadTg(){try{TG=await api('tg/state')}catch(e){return}
 const e=$('tgs'),c=TG.cfg;e.className='pill'+(TG.running?' ok':'');e.textContent=TG.running?'работает · '+c.host+':'+c.port:'остановлен';$('tgc').textContent=TG.running?'подключений: '+TG.active+' / всего '+TG.total:'';$('tgb').textContent=TG.running?'Остановить':'Запустить';$('tge').textContent=TG.err||'';$('tgl').value=TG.link;
 if(!tgDirty){$('tgh').value=c.host;$('tgp').value=c.port;$('tgk').value=c.key;$('tgd').value=c.dc;$('tgcf').checked=c.cf;$('tgh2').checked=!c.noh2;$('tgcd').value=c.cfdom;$('tgw').value=c.wk;$('tgn').checked=c.notls;$('tgv').checked=c.verbose;$('tgb2').value=c.buf;$('tgpl').value=c.pool;tgAuto=c.auto;tgSeg()}}
 const tgSeg=()=>document.querySelectorAll('#tga button').forEach(b=>b.classList.toggle('on',(b.dataset.m=='on')==tgAuto));
 const tgToggle=async()=>{await post(TG.running?'tg/stop':'tg/start',{});loadTg()};
-const tgSave=async()=>{const c={host:$('tgh').value.trim(),port:+$('tgp').value,key:$('tgk').value.trim(),dc:$('tgd').value,cf:$('tgcf').checked,noh2:!$('tgh2').checked,cfdom:$('tgcd').value,wk:$('tgw').value,notls:$('tgn').checked,buf:+$('tgb2').value,pool:+$('tgpl').value,verbose:$('tgv').checked,auto:tgAuto};try{await api('tg/set',{text:JSON.stringify(c)});toast('Настройки сохранены');tgDirty=false}catch(e){toast(e.message,'e')}loadTg()};
+const tgSave=async()=>{const c={host:$('tgh').value.trim(),port:+$('tgp').value,key:$('tgk').value.trim(),dc:$('tgd').value,cf:$('tgcf').checked,noh2:!$('tgh2').checked,cfdom:$('tgcd').value,wk:$('tgw').value,notls:$('tgn').checked,buf:+$('tgb2').value,pool:+$('tgpl').value,verbose:$('tgv').checked,auto:tgAuto};tgMark(0);try{await api('tg/set',{text:JSON.stringify(c)});toast('Настройки сохранены')}catch(e){tgMark(1);toast(e.message,'e')}loadTg()};
 const tgTest=async k=>{toast('Проверка…');try{await api('tg/test',{mode:k});toast('Соединение установлено')}catch(e){toast(e.message,'e')}};
-document.querySelectorAll('#tga button').forEach(b=>b.onclick=()=>{tgAuto=b.dataset.m=='on';tgDirty=true;tgSeg()});
-$('tg').addEventListener('input',()=>{tgDirty=true});$('tg').addEventListener('change',()=>{tgDirty=true});
+document.querySelectorAll('#tga button').forEach(b=>b.onclick=()=>{tgAuto=b.dataset.m=='on';tgMark(1);tgSeg()});
+$('tg').addEventListener('input',()=>tgMark(1));$('tg').addEventListener('change',()=>tgMark(1));$('tg').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.tagName=='INPUT')tgSave()});
 setInterval(()=>{if($('tg').classList.contains('on')&&!idle())loadTg()},3000);
 document.querySelectorAll('#aus button').forEach(b=>b.onclick=()=>post('autorun',{mode:b.dataset.m}));
 const toggle=()=>S.running?post('stop',{},'Остановлено'):post('start',{name:sel},'Запущено: '+sel);
@@ -242,10 +242,10 @@ const restart=()=>post('start',{name:sel},'Перезапущено: '+sel);
 document.querySelectorAll('#ytws button').forEach(b=>b.onclick=()=>post('ytws',{mode:b.dataset.m},'YouTube WS: '+b.textContent));document.querySelectorAll('#game button').forEach(b=>b.onclick=()=>post('game',{mode:b.dataset.m},'Игровой фильтр: '+b.textContent));
 async function testNet(){for(const k of ['youtube','video','discord','gateway']){$('d_'+k).className='dot';$('m_'+k).textContent='…'}try{const r=await api('net');for(const k in r){$('d_'+k).className='dot '+(r[k]>=0?'ok':'bad');$('m_'+k).textContent=r[k]>=0?r[k]+' ms':'нет связи'}}catch(e){toast(e.message,'e')}}
 async function hostsCheck(){const h=$('hst');h.className='pill';h.textContent='проверка…';try{const r=await api('hosts/check');h.className='pill'+(r.uptodate?' ok':'');h.textContent=r.uptodate?'hosts актуален':'hosts нужно обновить'+(r.youtube?' · есть записи youtube':'')}catch(e){h.textContent='ошибка';toast(e.message,'e')}}
-let LK='main';async function loadList(k){LK=k||LK;document.querySelectorAll('#lsel button').forEach(b=>b.classList.toggle('on',b.dataset.k==LK));try{$('ltxt').value=await api('list/get',{name:LK})}catch(e){toast(e.message,'e')}}
-document.querySelectorAll('#lsel button').forEach(b=>b.onclick=()=>loadList(b.dataset.k));let UK='general';async function loadU(k){UK=k||UK;document.querySelectorAll('#usel button').forEach(b=>b.classList.toggle('on',b.dataset.k==UK));try{$('utxt').value=await api('list/get',{name:UK})}catch(e){toast(e.message,'e')}}
-document.querySelectorAll('#usel button').forEach(b=>b.onclick=()=>loadU(b.dataset.k));const saveU=()=>post('list/set',{name:UK,text:$('utxt').value},'Список сохранён');
-const saveList=()=>post('list/set',{name:LK,text:$('ltxt').value},'Список сохранён');
+let LK='main';async function loadList(k){LK=k||LK;document.querySelectorAll('#lsel button').forEach(b=>b.classList.toggle('on',b.dataset.k==LK));try{$('ltxt').value=await api('list/get',{name:LK});mark('lsv',0)}catch(e){toast(e.message,'e')}}
+document.querySelectorAll('#lsel button').forEach(b=>b.onclick=()=>loadList(b.dataset.k));let UK='general';async function loadU(k){UK=k||UK;document.querySelectorAll('#usel button').forEach(b=>b.classList.toggle('on',b.dataset.k==UK));try{$('utxt').value=await api('list/get',{name:UK});mark('usv',0)}catch(e){toast(e.message,'e')}}
+document.querySelectorAll('#usel button').forEach(b=>b.onclick=()=>loadU(b.dataset.k));const saveU=async()=>{try{await api('list/set',{name:UK,text:$('utxt').value});toast('Список сохранён');mark('usv',0)}catch(e){toast(e.message,'e')}};$('utxt').oninput=()=>mark('usv',1);
+const saveList=async()=>{try{await api('list/set',{name:LK,text:$('ltxt').value});toast('Список сохранён');mark('lsv',0)}catch(e){toast(e.message,'e')}};$('ltxt').oninput=()=>mark('lsv',1);
 async function loadDns(){try{const d=await api('dns');$('dnslist').innerHTML=d.length?d.map(a=>`<div class="ad"><span>${a.name}</span><code>${a.dns}</code></div>`).join(''):'Активных адаптеров не найдено'}catch(e){toast(e.message,'e')}}
 async function dns(p,c){await post('dns/set',{preset:p,custom:c||[]},'DNS применён');loadDns()}
 document.querySelectorAll('#lvl button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lvl button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});

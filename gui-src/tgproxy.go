@@ -131,7 +131,7 @@ func tgFetchDef() {
 
 var tgTCPPort = "443"
 
-var tgIPs = map[int]string{1: "149.154.175.50", 2: "149.154.167.51", 3: "149.154.175.100", 4: "149.154.167.91", 5: "91.108.56.100"}
+var tgIPs = map[int]string{1: "149.154.175.50", 2: "149.154.167.51", 3: "149.154.175.100", 4: "149.154.167.91", 5: "149.154.171.5", 203: "91.105.192.100"}
 
 var tg struct {
 	mu     sync.Mutex
@@ -203,9 +203,6 @@ func tgDCMap(s string) (map[int]string, error) {
 		n, err := strconv.Atoi(strings.TrimSpace(p[0]))
 		if len(p) != 2 || err != nil || n < 1 || n > 5 && n != 203 || net.ParseIP(strings.TrimSpace(p[1])) == nil {
 			return nil, errors.New("строка таблицы DC: " + l + " (нужен формат номер:IP)")
-		}
-		if n == 203 {
-			n = 2
 		}
 		m[n] = strings.TrimSpace(p[1])
 	}
@@ -281,6 +278,11 @@ func tgStart() error {
 	rt.wk, _ = tgDomains(cfg.Wk)
 	if cfg.CF && len(rt.cf) == 0 {
 		go tgFetchDef()
+	}
+	for dc, ip := range rt.dcs { // прогрев пула, как warmup в TG WS: первое соединение не ждёт TLS+WS
+		for _, n := range []string{"kws%d.%s", "kws%d-1.%s"} {
+			rt.fromPool(fmt.Sprintf(n, dc, "web.telegram.org"), ip)
+		}
 	}
 	go func() {
 		for {
@@ -626,7 +628,7 @@ func (rt *tgRT) fromPool(host, ip string) *wsConn {
 	for len(p.items) > 0 && got == nil {
 		w := p.items[0]
 		p.items = p.items[1:]
-		if time.Since(w.at) < 15*time.Second && w.alive() {
+		if time.Since(w.at) < 100*time.Second && w.alive() {
 			got = w
 		} else {
 			w.c.Close()
@@ -686,7 +688,8 @@ func (l *tgLinkC) close() {
 	}
 }
 
-func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
+// h2 (если не nil) вызывается после прямого WS и Worker, перед CF-WS — как в TG WS; true = соединение уже обслужено.
+func (rt *tgRT) connect(dc int, media bool, relay []byte, h2 func() bool) (*tgLinkC, string) {
 	names := []string{"kws%d.%s", "kws%d-1.%s"}
 	if media {
 		names[0], names[1] = names[1], names[0]
@@ -716,11 +719,18 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 		return &tgLinkC{ws: w}
 	}
 	ip, ok := rt.dcs[dc]
-	if !ok {
-		ip = "149.154.167.220"
+	if !ok && dc != 203 {
+		ip, ok = "149.154.167.220", true
+	}
+	wn := dc
+	if dc == 203 {
+		wn = 2 // как ws_domains в TG WS
 	}
 	for _, n := range names {
-		if l := try(fmt.Sprintf(n, dc, "web.telegram.org"), ip, "/apiws", true, true); l != nil {
+		if !ok {
+			break
+		}
+		if l := try(fmt.Sprintf(n, wn, "web.telegram.org"), ip, "/apiws", true, true); l != nil {
 			return l, "WebSocket"
 		}
 	}
@@ -732,6 +742,9 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte) (*tgLinkC, string) {
 		if l := try(d, "", fmt.Sprintf("/apiws?dst=%s&dc=%d&media=%s", tgIPs[dc], dc, m), !rt.cfg.NoTLS, false); l != nil {
 			return l, "CF Worker"
 		}
+	}
+	if h2 != nil && h2() {
+		return nil, "H2"
 	}
 	tries := 0
 	if rt.cfg.CF {
@@ -799,26 +812,28 @@ func (rt *tgRT) handle(c net.Conn) {
 	if dc >= 10000 { // тестовые DC (10001…) — как в TG WS, приводим к настоящему номеру
 		dc %= 10000
 	}
-	if dc == 203 {
-		dc = 2
-	}
-	if dc < 1 || dc > 5 {
+	if dc < 1 || dc > 5 && dc != 203 { // 203 — отдельный DC, как в TG WS: в init уходит 203, а не 2
 		tgFail("неизвестный DC %d", dc)
 		return
 	}
-	if idx < 0 && rt.cfg.CF && !rt.cfg.NoH2 && !rt.cfg.NoTLS {
-		if host := rt.h2Host(dc); host != "" {
-			rt.vlog("DC%d media через H2 %s", dc, host)
-			rt.bridgeH2(c, host, tag, &ci)
-			return
-		}
-	}
-	nidx := int16(dc) // в инициализацию для DC уходит нормализованный номер (203, 10002 → 2), как в TG WS
+	nidx := int16(dc) // в инициализацию для DC уходит нормализованный номер (10002 → 2), как в TG WS
 	if idx < 0 {
 		nidx = -nidx
 	}
 	relay := tgRelay(tag, nidx, &ci)
-	l, via := rt.connect(dc, idx < 0, relay)
+	var h2 func() bool
+	if idx < 0 && rt.cfg.CF && !rt.cfg.NoH2 && !rt.cfg.NoTLS {
+		h2 = func() bool {
+			host := rt.h2Host(dc)
+			if host == "" {
+				return false
+			}
+			rt.vlog("DC%d media через H2 %s", dc, host)
+			rt.bridgeH2(c, host, tag, &ci)
+			return true
+		}
+	}
+	l, via := rt.connect(dc, idx < 0, relay, h2)
 	if l == nil {
 		return
 	}

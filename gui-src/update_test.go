@@ -23,7 +23,7 @@ func TestRelVer(t *testing.T) {
 	if relVer(relInfo{Tag: "Zapret2_GUI", Name: "V2.1A"}) != "V2.1A" || relVer(relInfo{Tag: "v2.3", Name: "x"}) != "v2.3" {
 		t.Fatal("relVer")
 	}
-	if !newer("V2.2A", appVersion) || newer("V2.1A", appVersion) {
+	if !newer("V2.3A", appVersion) || newer("V2.2A", appVersion) {
 		t.Fatal("newer")
 	}
 }
