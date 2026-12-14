@@ -685,8 +685,9 @@ func (rt *tgRT) fromPool(host, ip string) *wsConn {
 }
 
 type tgLinkC struct {
-	ws *wsConn
-	tc net.Conn
+	ws  *wsConn
+	tc  net.Conn
+	key string // host|ip прямого WS — чтобы отключить его после ошибки DC
 }
 
 func (l *tgLinkC) close() {
@@ -706,14 +707,14 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte, h2 func() bool) (*tgLi
 	}
 	try := func(host, ip, path string, useTLS, pooled bool) *tgLinkC {
 		var w *wsConn
+		if rt.cool(host, ip) {
+			return nil
+		}
 		if pooled {
 			w = rt.fromPool(host, ip)
 		}
 		if w != nil && w.send(relay) == nil {
-			return &tgLinkC{ws: w}
-		}
-		if rt.cool(host, ip) {
-			return nil
+			return &tgLinkC{ws: w, key: host + "|" + ip}
 		}
 		w, err := wsDial(host, ip, path, useTLS)
 		if err != nil {
@@ -726,7 +727,7 @@ func (rt *tgRT) connect(dc int, media bool, relay []byte, h2 func() bool) (*tgLi
 			w.c.Close()
 			return nil
 		}
-		return &tgLinkC{ws: w}
+		return &tgLinkC{ws: w, key: host + "|" + ip}
 	}
 	ip, ok := rt.dcs[dc]
 	if !ok && dc != 203 {
@@ -907,6 +908,9 @@ func (rt *tgRT) handle(c net.Conn) {
 					o = 1
 				}
 				rt.vlog("DC%d вернул ошибку транспорта %d", dc, int32(binary.LittleEndian.Uint32(p[o:])))
+				if l.key != "" { // следующие соединения пойдут другим маршрутом (Worker/CF/TCP), а не снова в тот же отказ
+					rt.bad.Store(l.key, time.Now().Add(tgCool))
+				}
 				return
 			}
 			ci.cltEnc.XORKeyStream(p, p)
