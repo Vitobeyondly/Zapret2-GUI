@@ -1,0 +1,1 @@
+Сборка (Go 1.21+): go build -mod=vendor -ldflags "-H=windowsgui" -o ..\ZapretGUI.exe .

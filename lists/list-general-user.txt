@@ -1,0 +1,5 @@
+# Never leave this file empty
+domain.example.abc
+co.uk
+wikia.nocookie.net
+static.wikia.nocookie.net
